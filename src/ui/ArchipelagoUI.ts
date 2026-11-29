@@ -12,52 +12,43 @@ export interface ArchipelagoUICallbacks {
   onToggleTheme: () => ThemeId;
 }
 
-/** Procedural topographic contour + ordered Bayer halftone artwork rendered onto each Atropos card */
+/** Procedural topographic contour + subtle halftone stamp rendered onto each Atropos card */
 function drawTopographicStamp(canvas: HTMLCanvasElement, spec: IslandSpec, theme: ThemeId): void {
   const pal = getPalette(theme);
   const w = 560;
-  const h = 250;
+  const h = 248;
   canvas.width = w;
   canvas.height = h;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
   const isFlagship = spec.id === 'shore-sweeper';
-  const baseBg = pal.isDark ? '#141A17' : '#151917';
-  ctx.fillStyle = baseBg;
+  ctx.fillStyle = pal.isDark ? '#121715' : '#151917';
   ctx.fillRect(0, 0, w, h);
 
-  // Subtle architectural grid
-  ctx.strokeStyle = 'rgba(236, 239, 237, 0.07)';
-  ctx.lineWidth = 1;
-  for (let x = 28; x < w; x += 28) {
-    ctx.beginPath();
-    ctx.moveTo(x + 0.5, 0);
-    ctx.lineTo(x + 0.5, h);
-    ctx.stroke();
-  }
-  for (let y = 28; y < h; y += 28) {
-    ctx.beginPath();
-    ctx.moveTo(0, y + 0.5);
-    ctx.lineTo(w, y + 0.5);
-    ctx.stroke();
+  // Fine architectural dot-grid background
+  ctx.fillStyle = 'rgba(236, 239, 237, 0.08)';
+  for (let y = 18; y < h; y += 22) {
+    for (let x = 18; x < w; x += 22) {
+      ctx.fillRect(x, y, 1.2, 1.2);
+    }
   }
 
-  // Deterministic ordered-halftone dot field in signal green / grey
+  // Deterministic halftone elevation field
   const seedOffset = ISLANDS.findIndex((i) => i.id === spec.id) * 1.9 + 0.7;
-  const cx = w * 0.72;
-  const cy = h * 0.54;
+  const cx = w * 0.74;
+  const cy = h * 0.5;
 
-  for (let y = 10; y < h; y += 10) {
-    for (let x = 10; x < w; x += 10) {
+  for (let y = 12; y < h; y += 11) {
+    for (let x = 12; x < w; x += 11) {
       const dx = (x - cx) / 145;
       const dy = (y - cy) / 96;
       const d = Math.hypot(dx, dy);
       const warp = Math.sin(Math.atan2(dy, dx) * 3 + seedOffset) * 0.16;
-      const elevation = Math.max(0, 1.15 - (d + warp));
-      if (elevation > 0.08) {
-        const dotR = Math.min(3.1, elevation * 2.5);
-        ctx.fillStyle = elevation > 0.62 ? pal.accent : 'rgba(220, 228, 222, 0.24)';
+      const elevation = Math.max(0, 1.12 - (d + warp));
+      if (elevation > 0.12) {
+        const dotR = Math.min(2.7, elevation * 2.2);
+        ctx.fillStyle = elevation > 0.65 ? pal.accent : 'rgba(220, 228, 222, 0.2)';
         ctx.beginPath();
         ctx.arc(x, y, dotR, 0, Math.PI * 2);
         ctx.fill();
@@ -66,10 +57,9 @@ function drawTopographicStamp(canvas: HTMLCanvasElement, spec: IslandSpec, theme
   }
 
   // Crisp topographic elevation contour rings
-  const ringCount = 6;
-  for (let rIdx = 0; rIdx < ringCount; rIdx++) {
-    const radX = 34 + rIdx * 24;
-    const radY = 24 + rIdx * 16;
+  for (let rIdx = 0; rIdx < 5; rIdx++) {
+    const radX = 34 + rIdx * 25;
+    const radY = 24 + rIdx * 17;
     ctx.beginPath();
     const steps = 64;
     for (let i = 0; i <= steps; i++) {
@@ -85,61 +75,33 @@ function drawTopographicStamp(canvas: HTMLCanvasElement, spec: IslandSpec, theme
     }
     ctx.closePath();
     const highlightRing = rIdx === 1 || (isFlagship && rIdx === 3);
-    ctx.strokeStyle = highlightRing ? pal.accent : 'rgba(236, 239, 237, 0.22)';
-    ctx.lineWidth = highlightRing ? 1.75 : 1.0;
+    ctx.strokeStyle = highlightRing ? pal.accent : 'rgba(236, 239, 237, 0.2)';
+    ctx.lineWidth = highlightRing ? 1.6 : 1.0;
     ctx.stroke();
   }
 
-  // Bespoke silhouette accents per island
+  // Subtle bespoke silhouette detail
   if (spec.id === 'shore-sweeper') {
-    // Sweeping coastal sonar arcs radiating from lighthouse headland
     for (let k = 1; k <= 3; k++) {
       ctx.beginPath();
-      ctx.arc(cx - 26, cy - 18, k * 34, -0.35, 1.25);
+      ctx.arc(cx - 24, cy - 16, k * 32, -0.3, 1.2);
       ctx.strokeStyle = pal.accent;
-      ctx.globalAlpha = 0.75 - k * 0.18;
-      ctx.lineWidth = 1.6;
+      ctx.globalAlpha = 0.72 - k * 0.18;
+      ctx.lineWidth = 1.5;
       ctx.stroke();
     }
     ctx.globalAlpha = 1;
-    // Pinged target blips along cove
-    for (const [bx, by] of [
-      [cx + 18, cy + 20],
-      [cx + 54, cy - 6],
-      [cx - 4, cy - 32],
-    ]) {
-      ctx.fillStyle = pal.accent;
-      ctx.beginPath();
-      ctx.arc(bx, by, 3.2, 0, Math.PI * 2);
-      ctx.fill();
-    }
   } else if (spec.id === 'pocket-lab') {
-    // Companion twin atoll rings + bridge connector
     ctx.strokeStyle = pal.accent;
-    ctx.lineWidth = 1.4;
+    ctx.lineWidth = 1.3;
     ctx.beginPath();
-    ctx.arc(cx + 72, cy - 22, 26, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(cx + 28, cy - 8);
-    ctx.lineTo(cx + 47, cy - 15);
+    ctx.arc(cx + 68, cy - 18, 22, 0, Math.PI * 2);
     ctx.stroke();
   } else if (spec.id === 'vdv-studio') {
-    // Architectural concrete harbor slip rectangle
     ctx.strokeStyle = pal.accent;
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(cx - 46, cy - 28, 92, 56);
+    ctx.lineWidth = 1.4;
+    ctx.strokeRect(cx - 42, cy - 24, 84, 48);
   }
-
-  // Subtle radar crosshair at peak
-  ctx.strokeStyle = pal.accent;
-  ctx.lineWidth = 1.25;
-  ctx.beginPath();
-  ctx.moveTo(cx - 10, cy);
-  ctx.lineTo(cx + 10, cy);
-  ctx.moveTo(cx, cy - 10);
-  ctx.lineTo(cx, cy + 10);
-  ctx.stroke();
 }
 
 export class ArchipelagoUI {
@@ -148,16 +110,14 @@ export class ArchipelagoUI {
 
   private currentTheme: ThemeId = 'concrete';
   private selectedId: IslandId | null = null;
-  private messageSent = false;
   private atroposInstance: AtroposInstance | null = null;
 
   // Cached DOM nodes
   private pinLayer!: HTMLElement;
   private pinButtons = new Map<IslandId, HTMLButtonElement>();
-  private navButtons = new Map<IslandId | 'overview', HTMLButtonElement>();
-  private introCorner!: HTMLElement;
   private dossierEl!: HTMLElement;
   private toastRail!: HTMLElement;
+  private brandBtn!: HTMLButtonElement;
   private themeBtn!: HTMLButtonElement;
   private soundBtn!: HTMLButtonElement;
 
@@ -173,14 +133,13 @@ export class ArchipelagoUI {
 
     this.root.innerHTML = `
       <header class="arch-header">
-        <button class="brand-pill" id="brand-home-btn" title="Return to full archipelago map">
+        <button class="brand-pill" id="brand-home-btn" title="Overview">
+          <span class="led on"></span>
           <span class="brand-mark-text">VDV</span>
-          <span class="brand-divider"></span>
-          <span class="brand-sub">GAME STUDIO</span>
         </button>
 
         <div class="header-controls">
-          <button class="tactile-btn compact" id="theme-toggle-btn" title="Switch Concrete Light / Carbon Dark">
+          <button class="tactile-btn compact" id="theme-toggle-btn" title="Switch Concrete / Carbon theme">
             <span class="accent-dot" style="background:${pal.accent};"></span>${pal.shortLabel}
           </button>
           <button class="tactile-btn compact" id="sound-toggle-btn" title="Toggle Sound Effects">
@@ -189,18 +148,11 @@ export class ArchipelagoUI {
         </div>
       </header>
 
-      <section class="arch-intro" id="arch-intro">
-        <div class="intro-kicker"><span class="led on"></span>STEAM &amp; MOBILE · ARCHIPELAGO</div>
-        <h1 class="intro-title">Original games, one island at a time.</h1>
-        <p class="intro-copy">Drag to explore the map, tap the water, or select an island to inspect each project.</p>
-      </section>
-
       <div class="pin-layer" id="pin-layer" aria-label="Island markers">
         ${ISLANDS.map(
           (isl) => `
             <button class="island-pin" data-pin-id="${isl.id}">
               <span class="pin-dot"></span>
-              <span class="pin-code">${isl.code}</span>
               <span class="pin-name">${isl.shortName}</span>
             </button>
           `,
@@ -209,31 +161,18 @@ export class ArchipelagoUI {
 
       <div class="toast-rail" id="toast-rail" aria-live="polite"></div>
 
-      <aside class="dossier-panel" id="dossier-panel" aria-label="Selected Island Details"></aside>
-
-      <nav class="compass-dock" aria-label="Archipelago Navigation">
-        <button class="compass-btn active" data-nav="overview">
-          <span class="led on"></span>MAP
-        </button>
-        ${ISLANDS.map(
-          (isl) => `
-            <button class="compass-btn" data-nav="${isl.id}">
-              <span class="led"></span>${isl.code} ${isl.shortName}
-            </button>
-          `,
-        ).join('')}
-      </nav>
+      <aside class="dossier-panel" id="dossier-panel" aria-label="Selected Island"></aside>
     `;
 
     this.pinLayer = this.root.querySelector('#pin-layer')!;
-    this.introCorner = this.root.querySelector('#arch-intro')!;
     this.dossierEl = this.root.querySelector('#dossier-panel')!;
     this.toastRail = this.root.querySelector('#toast-rail')!;
+    this.brandBtn = this.root.querySelector('#brand-home-btn')!;
     this.themeBtn = this.root.querySelector('#theme-toggle-btn')!;
     this.soundBtn = this.root.querySelector('#sound-toggle-btn')!;
 
     // Brand button -> Overview
-    this.root.querySelector('#brand-home-btn')?.addEventListener('click', () => {
+    this.brandBtn.addEventListener('click', () => {
       soundEngine.unlock();
       soundEngine.thock(0.95);
       this.setSelectedIsland(null);
@@ -259,10 +198,13 @@ export class ArchipelagoUI {
       this.soundBtn.innerHTML = `<span class="led ${on ? 'on' : ''}"></span>${on ? 'SFX' : 'MUTE'}`;
     });
 
-    // 3D projected island pins
+    // 3D projected minimal island pins
     this.pinLayer.querySelectorAll<HTMLButtonElement>('[data-pin-id]').forEach((btn) => {
       const id = btn.dataset.pinId as IslandId;
       this.pinButtons.set(id, btn);
+      btn.addEventListener('pointerenter', (e) => {
+        if (e.pointerType === 'mouse') soundEngine.tick(1.04);
+      });
       btn.addEventListener('click', () => {
         soundEngine.unlock();
         if (this.selectedId === id) {
@@ -270,27 +212,6 @@ export class ArchipelagoUI {
         } else {
           this.setSelectedIsland(id);
           this.callbacks.onSelectIsland(id);
-        }
-      });
-    });
-
-    // Bottom compass navigation pills
-    this.root.querySelectorAll<HTMLButtonElement>('[data-nav]').forEach((btn) => {
-      const nav = btn.dataset.nav as IslandId | 'overview';
-      this.navButtons.set(nav, btn);
-      btn.addEventListener('click', () => {
-        soundEngine.unlock();
-        if (nav === 'overview') {
-          soundEngine.thock(0.94);
-          this.setSelectedIsland(null);
-          this.callbacks.onOverview();
-        } else {
-          if (this.selectedId === nav) {
-            this.callbacks.onTriggerToy(nav);
-          } else {
-            this.setSelectedIsland(nav);
-            this.callbacks.onSelectIsland(nav);
-          }
         }
       });
     });
@@ -326,15 +247,7 @@ export class ArchipelagoUI {
 
   public setSelectedIsland(id: IslandId | null): void {
     this.selectedId = id;
-    this.introCorner.classList.toggle('is-hidden', id !== null);
-
-    // Update bottom compass rail active state
-    this.navButtons.forEach((btn, key) => {
-      const active = (id === null && key === 'overview') || key === id;
-      btn.classList.toggle('active', active);
-      const led = btn.querySelector('.led');
-      led?.classList.toggle('on', active);
-    });
+    this.brandBtn.classList.toggle('has-back', id !== null);
 
     if (id === null) {
       this.destroyAtropos();
@@ -364,104 +277,60 @@ export class ArchipelagoUI {
 
     this.dossierEl.innerHTML = `
       <div class="dossier-inner">
-        <div class="dossier-topbar">
-          <span class="dossier-coords">ISLAND ${spec.code} · ${spec.coords}</span>
-          <button class="tactile-btn compact" id="dossier-close-btn">← MAP</button>
-        </div>
-
         <div class="atropos island-atropos" id="island-atropos">
           <div class="atropos-scale">
             <div class="atropos-rotate">
               <div class="atropos-inner stamp-card">
                 <canvas class="stamp-canvas" id="stamp-canvas"></canvas>
                 <div class="stamp-overlay">
-                  <div class="stamp-top" data-atropos-offset="4">
-                    <span class="stamp-chip">${spec.category.toUpperCase()}</span>
-                    <span class="stamp-status"><span class="led on"></span>${spec.status.toUpperCase()}</span>
+                  <div class="stamp-status" data-atropos-offset="4">
+                    <span class="led on"></span>${spec.status.toUpperCase()}
                   </div>
-                  <div class="stamp-bottom" data-atropos-offset="7">
-                    <div class="stamp-code">${spec.code} // ${spec.platform.toUpperCase()}</div>
-                    <h2 class="stamp-title">${spec.name}</h2>
-                  </div>
+                  <h2 class="stamp-title" data-atropos-offset="7">${spec.name}</h2>
                 </div>
               </div>
             </div>
           </div>
         </div>
 
-        <p class="dossier-tagline">${spec.tagline}</p>
+        <div class="dossier-meta">${spec.platform.toUpperCase()}</div>
         <p class="dossier-summary">${spec.summary}</p>
 
-        <div class="spec-grid">
-          ${spec.details
-            .map(
-              (d) => `
-                <div class="spec-box">
-                  <div class="spec-lbl">${d.label}</div>
-                  <div class="spec-val">${d.value}</div>
-                </div>
-              `,
-            )
-            .join('')}
+        <div class="dossier-actions">
+          ${
+            isStudio
+              ? `
+                <button class="tactile-btn primary flex-1" id="copy-email-btn">COPY EMAIL</button>
+                <button class="tactile-btn" id="dossier-toy-btn">PING</button>
+                <button class="tactile-btn icon-btn" id="dossier-close-btn" aria-label="Back to map" title="Back to map">×</button>
+              `
+              : `
+                <button class="tactile-btn primary flex-1" id="dossier-toy-btn">${spec.actionLabel}</button>
+                <button class="tactile-btn icon-btn" id="dossier-close-btn" aria-label="Back to map" title="Back to map">×</button>
+              `
+          }
         </div>
-
-        <div class="tag-row">
-          ${spec.tags.map((t) => `<span class="tag-pill">${t}</span>`).join('')}
-        </div>
-
-        <div class="dossier-action-row">
-          <button class="tactile-btn primary full-btn" id="dossier-toy-btn">${spec.actionLabel}</button>
-        </div>
-        <div class="dossier-hint">${spec.actionHint}</div>
-
-        ${
-          isStudio
-            ? `
-              <div class="studio-contact-box">
-                <div class="spec-lbl" style="margin-bottom:8px;">DIRECT CONTACT</div>
-                ${
-                  this.messageSent
-                    ? `
-                      <div class="sent-box">
-                        <strong>Note noted.</strong> For a direct reply, email <code>${CONTACT_EMAIL}</code>.
-                        <button type="button" class="tactile-btn compact" id="reset-msg-btn" style="margin-top:8px;">NEW NOTE</button>
-                      </div>
-                    `
-                    : `
-                      <form id="studio-note-form" class="mini-contact-form">
-                        <input class="tactile-input" type="email" required placeholder="Your email" />
-                        <textarea class="tactile-textarea" required placeholder="Playtest interest, press, or say hi..."></textarea>
-                        <div class="contact-btn-row">
-                          <button type="button" class="tactile-btn compact" id="copy-email-btn">COPY EMAIL</button>
-                          <button type="submit" class="tactile-btn compact primary">SEND →</button>
-                        </div>
-                      </form>
-                    `
-                }
-              </div>
-            `
-            : ''
-        }
+        ${isStudio ? `<div class="studio-email-line">${CONTACT_EMAIL}</div>` : ''}
       </div>
     `;
 
-    // Render crisp procedural topographic halftone stamp
+    // Draw crisp procedural topographic stamp
     const canvas = this.dossierEl.querySelector<HTMLCanvasElement>('#stamp-canvas');
     if (canvas) {
       drawTopographicStamp(canvas, spec, this.currentTheme);
     }
 
-    // Mount Atropos 3D tactile parallax tilt card!
+    // Mount Atropos 3D tactile tilt card
     const atroposEl = this.dossierEl.querySelector<HTMLElement>('#island-atropos');
     if (atroposEl) {
       this.atroposInstance = Atropos({
         el: atroposEl,
-        activeOffset: 24,
+        activeOffset: 22,
         shadow: true,
         shadowScale: 0.98,
         highlight: true,
-        rotateXMax: 12,
-        rotateYMax: 12,
+        rotateXMax: 11,
+        rotateYMax: 11,
         duration: 240,
       });
     }
@@ -478,27 +347,14 @@ export class ArchipelagoUI {
     });
 
     this.dossierEl.querySelector('#copy-email-btn')?.addEventListener('click', async () => {
-      soundEngine.thock(1.1);
+      soundEngine.unlock();
+      soundEngine.keyCascade(3);
       try {
         await navigator.clipboard.writeText(CONTACT_EMAIL);
         this.showToast(`Copied ${CONTACT_EMAIL}`, true);
       } catch {
         this.showToast(CONTACT_EMAIL, false);
       }
-    });
-
-    this.dossierEl.querySelector('#studio-note-form')?.addEventListener('submit', (e) => {
-      e.preventDefault();
-      soundEngine.stageClear();
-      this.messageSent = true;
-      this.renderDossier(spec);
-      this.showToast('Message received.', true);
-    });
-
-    this.dossierEl.querySelector('#reset-msg-btn')?.addEventListener('click', () => {
-      soundEngine.thock(1.0);
-      this.messageSent = false;
-      this.renderDossier(spec);
     });
   }
 
@@ -508,7 +364,7 @@ export class ArchipelagoUI {
     el.textContent = message;
     this.toastRail.appendChild(el);
 
-    while (this.toastRail.children.length > 2) {
+    while (this.toastRail.children.length > 1) {
       this.toastRail.firstElementChild?.remove();
     }
 

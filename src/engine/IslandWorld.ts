@@ -3,18 +3,28 @@ import CameraControls from 'camera-controls';
 import { getPalette, type StudioPalette, type ThemeId } from '../data/palettes';
 import {
   ISLANDS,
-  ISLAND_ROUTES,
   getIslandById,
   type IslandId,
   type IslandSpec,
 } from '../data/islands';
 import { soundEngine } from '../audio/soundEngine';
+import { createRoundedBox } from './materials';
 import {
-  createBeveledLetterGeometry,
-  createMatteMaterial,
-  createOrganicTerraceGeometry,
-  createRoundedBox,
-} from './materials';
+  buildStudioHarborLandmarks,
+  createBeachDetectorProp,
+  createCoastalPine,
+  createDetailedBuoy,
+  createDetailedJetty,
+  createDetailedLighthouse,
+  createDetailedSkiff,
+  createEmptyRegistry,
+  createSculptedBoulder,
+  createSculptedTerrain,
+  makeMaterial,
+  sampleFbm,
+  type MaterialRegistry,
+  type TerrainMeshHandle,
+} from './IslandBuilder';
 import { IS_MOBILE_OR_TOUCH } from './perf';
 
 CameraControls.install({ THREE });
@@ -29,7 +39,6 @@ export interface IslandScreenPin {
 export interface IslandWorldCallbacks {
   onSelectIsland: (id: IslandId | null) => void;
   onPinPositions: (pins: IslandScreenPin[]) => void;
-  onToast: (message: string, accent?: boolean) => void;
 }
 
 interface BuriedNode {
@@ -53,8 +62,9 @@ interface IslandRuntime {
   tiltVelZ: number;
   phase: number;
   hoverAmount: number;
-  // Landmark-specific animatables
+  // Landmark animatables
   lighthouseBeam?: THREE.Group;
+  radarDish?: THREE.Object3D;
   beaconOrb?: THREE.Mesh;
   beaconRing?: THREE.Mesh;
   beaconPulse: number;
@@ -64,13 +74,6 @@ interface IslandRuntime {
   buriedNodes?: BuriedNode[];
   hopTargets?: { mesh: THREE.Object3D; baseY: number; vel: number; y: number; delay: number }[];
   buoys?: { mesh: THREE.Object3D; basePos: THREE.Vector3; phase: number; vel: number; y: number }[];
-}
-
-interface RouteRuntime {
-  from: IslandId;
-  to: IslandId;
-  line: THREE.Line;
-  mat: THREE.LineDashedMaterial;
 }
 
 const MAX_RIPPLES = 6;
@@ -84,6 +87,7 @@ export class IslandWorld {
   private camera: THREE.PerspectiveCamera;
   private controls: CameraControls;
   private raycaster = new THREE.Raycaster();
+  private envRT: THREE.WebGLRenderTarget;
 
   private theme: ThemeId = 'concrete';
   private selectedId: IslandId | null = null;
@@ -99,32 +103,20 @@ export class IslandWorld {
   private oceanMat!: THREE.ShaderMaterial;
   private oceanMesh!: THREE.Mesh;
 
-  // Theme-reactive shared material buckets
-  private matRoles: Record<string, THREE.MeshStandardMaterial[]> = {
-    islandBase: [],
-    islandMid: [],
-    islandTop: [],
-    sandTone: [],
-    rockDark: [],
-    foliageDark: [],
-    foliageMid: [],
-    woodDeck: [],
-    boatHull: [],
-    letterPrimary: [],
-    letterAccent: [],
-    accentGlow: [],
-  };
+  // Theme-reactive registries
+  private matReg: MaterialRegistry = createEmptyRegistry();
+  private terrains: TerrainMeshHandle[] = [];
+  private accentBasicMats: THREE.MeshBasicMaterial[] = [];
 
   // World entities
   private islands = new Map<IslandId, IslandRuntime>();
-  private routes: RouteRuntime[] = [];
 
   // Sailing VDV skiff
-  private boatGroup = new THREE.Group();
-  private boatPos = new THREE.Vector3(2.2, 0.04, 3.9);
-  private boatStart = new THREE.Vector3(2.2, 0.04, 3.9);
-  private boatCtrl = new THREE.Vector3(2.2, 0.04, 3.9);
-  private boatTarget = new THREE.Vector3(2.2, 0.04, 3.9);
+  private boatGroup!: THREE.Group;
+  private boatPos = new THREE.Vector3(2.2, 0.02, 3.9);
+  private boatStart = new THREE.Vector3(2.2, 0.02, 3.9);
+  private boatCtrl = new THREE.Vector3(2.2, 0.02, 3.9);
+  private boatTarget = new THREE.Vector3(2.2, 0.02, 3.9);
   private boatProgress = 1;
   private boatYaw = -0.6;
   private boatHopY = 0;
@@ -157,9 +149,9 @@ export class IslandWorld {
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(pal.fog);
-    this.scene.fog = new THREE.Fog(pal.fog, 28, 72);
+    this.scene.fog = new THREE.Fog(pal.fog, 28, 76);
 
-    this.camera = new THREE.PerspectiveCamera(28, width / height, 0.5, 160);
+    this.camera = new THREE.PerspectiveCamera(27, width / height, 0.5, 160);
 
     this.renderer = new THREE.WebGLRenderer({
       antialias: true,
@@ -171,61 +163,65 @@ export class IslandWorld {
     this.renderer.setSize(width, height);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMapping = THREE.AgXToneMapping;
     this.renderer.toneMappingExposure = pal.exposure;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     container.appendChild(this.renderer.domElement);
 
-    // Smooth damped camera-controls (desktop orbit/pan/zoom + native mobile touch)
-    this.controls = new CameraControls(this.camera, this.renderer.domElement);
-    this.controls.smoothTime = 0.28;
-    this.controls.draggingSmoothTime = 0.14;
-    this.controls.minPolarAngle = 0.42;
-    this.controls.maxPolarAngle = 1.16;
-    this.controls.minDistance = 6.2;
-    this.controls.maxDistance = 30.0;
-    this.controls.dollySpeed = 0.65;
-    this.controls.truckSpeed = 1.1;
-    this.controls.polarRotateSpeed = 0.65;
-    this.controls.azimuthRotateSpeed = 0.65;
-    this.controls.setBoundary(new THREE.Box3(new THREE.Vector3(-9, -1, -9), new THREE.Vector3(9, 4, 9)));
+    // Studio HDR PMREM environment dome (gives real specular catchlights & silky IBL reflections!)
+    this.envRT = this.buildStudioEnvironment();
+    this.scene.environment = this.envRT.texture;
+    this.scene.environmentIntensity = 0.85;
 
-    // Architectural daylight rig
-    this.hemiLight = new THREE.HemisphereLight(pal.hemiSky, pal.hemiGround, 0.92);
+    // Damped inertial camera-controls (desktop + native touch pinch/orbit/pan)
+    this.controls = new CameraControls(this.camera, this.renderer.domElement);
+    this.controls.smoothTime = 0.26;
+    this.controls.draggingSmoothTime = 0.14;
+    this.controls.minPolarAngle = 0.44;
+    this.controls.maxPolarAngle = 1.15;
+    this.controls.minDistance = 6.2;
+    this.controls.maxDistance = 31.0;
+    this.controls.dollySpeed = 0.62;
+    this.controls.truckSpeed = 1.05;
+    this.controls.polarRotateSpeed = 0.62;
+    this.controls.azimuthRotateSpeed = 0.62;
+    this.controls.setBoundary(new THREE.Box3(new THREE.Vector3(-10, -1, -10), new THREE.Vector3(10, 4, 10)));
+
+    // Sculpted architectural raking 3-point sunlight rig
+    this.hemiLight = new THREE.HemisphereLight(pal.hemiSky, pal.hemiGround, 0.78);
     this.scene.add(this.hemiLight);
 
-    this.keyLight = new THREE.DirectionalLight(pal.keyColor, 1.32);
-    this.keyLight.position.set(11, 16, 9);
+    this.keyLight = new THREE.DirectionalLight(pal.keyColor, 1.55);
+    this.keyLight.position.set(13.5, 14.5, 9.5);
     this.keyLight.castShadow = true;
     this.keyLight.shadow.mapSize.set(IS_MOBILE_OR_TOUCH ? 1024 : 2048, IS_MOBILE_OR_TOUCH ? 1024 : 2048);
-    this.keyLight.shadow.camera.near = 3;
-    this.keyLight.shadow.camera.far = 48;
-    const sb = 13.5;
+    this.keyLight.shadow.camera.near = 4;
+    this.keyLight.shadow.camera.far = 50;
+    const sb = 14.5;
     this.keyLight.shadow.camera.left = -sb;
     this.keyLight.shadow.camera.right = sb;
     this.keyLight.shadow.camera.top = sb;
     this.keyLight.shadow.camera.bottom = -sb;
-    this.keyLight.shadow.bias = -0.0004;
-    this.keyLight.shadow.normalBias = 0.032;
+    this.keyLight.shadow.bias = -0.00035;
+    this.keyLight.shadow.normalBias = 0.028;
     this.scene.add(this.keyLight);
 
-    this.fillLight = new THREE.DirectionalLight(pal.fillColor, 0.56);
-    this.fillLight.position.set(-12, 8, 6);
+    this.fillLight = new THREE.DirectionalLight(pal.fillColor, 0.48);
+    this.fillLight.position.set(-13, 8.5, -5);
     this.scene.add(this.fillLight);
 
-    this.rimLight = new THREE.DirectionalLight(pal.rimColor, 0.34);
-    this.rimLight.position.set(-4, 7, -14);
+    this.rimLight = new THREE.DirectionalLight(pal.rimColor, 0.42);
+    this.rimLight.position.set(-5, 7.5, -14);
     this.scene.add(this.rimLight);
 
     this.buildSkyDome(pal);
     this.buildOcean(pal);
     this.buildAllIslands(pal);
-    this.buildRoutes(pal);
-    this.buildSkiff(pal);
 
-    // Dock skiff initially at Shore Sweeper
+    this.boatGroup = createDetailedSkiff(this.matReg, pal);
+    this.scene.add(this.boatGroup);
     const shore = getIslandById('shore-sweeper');
-    this.boatPos.set(shore.pos[0] + shore.dockOffset[0], 0.04, shore.pos[1] + shore.dockOffset[1]);
+    this.boatPos.set(shore.pos[0] + shore.dockOffset[0], 0.02, shore.pos[1] + shore.dockOffset[1]);
     this.boatTarget.copy(this.boatPos);
     this.boatGroup.position.copy(this.boatPos);
 
@@ -235,9 +231,48 @@ export class IslandWorld {
     this.loop(this.lastTime);
   }
 
-  private registerRole(role: keyof IslandWorld['matRoles'], mat: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
-    this.matRoles[role].push(mat);
-    return mat;
+  /** Soft architectural studio skylight HDR environment map (replaces flat unlit shadows with glossy IBL) */
+  private buildStudioEnvironment(): THREE.WebGLRenderTarget {
+    const envScene = new THREE.Scene();
+    const domeGeo = new THREE.SphereGeometry(22, 32, 20);
+    const domeMat = new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      vertexShader: /* glsl */ `
+        varying vec3 vDir;
+        void main() {
+          vDir = normalize(position);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        varying vec3 vDir;
+        void main() {
+          float y = vDir.y;
+          vec3 zenith = vec3(0.84, 0.88, 0.86);
+          vec3 horizon = vec3(0.62, 0.66, 0.64);
+          vec3 ground = vec3(0.22, 0.25, 0.24);
+          vec3 col = y >= 0.0
+            ? mix(horizon, zenith, pow(y, 0.65))
+            : mix(horizon, ground, pow(-y, 0.6));
+
+          float sun = pow(max(0.0, dot(vDir, normalize(vec3(0.68, 0.62, 0.46)))), 14.0);
+          float fill = pow(max(0.0, dot(vDir, normalize(vec3(-0.72, 0.44, -0.35)))), 6.0);
+          float rim = pow(max(0.0, dot(vDir, normalize(vec3(-0.25, 0.42, -0.86)))), 10.0);
+          col += vec3(1.15, 1.18, 1.14) * sun * 1.45;
+          col += vec3(0.62, 0.72, 0.68) * fill * 0.48;
+          col += vec3(0.55, 0.95, 0.72) * rim * 0.35;
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+    });
+    envScene.add(new THREE.Mesh(domeGeo, domeMat));
+
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    const rt = pmrem.fromScene(envScene, 0.045);
+    pmrem.dispose();
+    domeGeo.dispose();
+    domeMat.dispose();
+    return rt;
   }
 
   private buildSkyDome(pal: StudioPalette): void {
@@ -262,26 +297,33 @@ export class IslandWorld {
         uniform vec3 uHorizon;
         varying vec3 vPos;
         void main() {
-          float h = clamp(normalize(vPos).y * 1.8 + 0.08, 0.0, 1.0);
+          float h = clamp(normalize(vPos).y * 1.9 + 0.05, 0.0, 1.0);
           vec3 col = mix(uHorizon, uTop, smoothstep(0.0, 1.0, h));
           gl_FragColor = vec4(col, 1.0);
         }
       `,
     });
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(88, 28, 16), this.skyMat);
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(90, 28, 16), this.skyMat);
     this.scene.add(dome);
   }
 
-  /** Stylized hydrographic Concrete Signal ocean with analytical shoreline foam contours & interactive ripples */
+  /**
+   * High-craft glassy stylized ocean:
+   * - Analytical 3-layer wave surface normals + Fresnel sky reflection + crisp sun glints
+   * - Shallow turquoise-concrete depth absorption & gentle underwater caustics hugging each island
+   * - Soft leeward island contact shadows + clean shoreline foam contour
+   * - Interactive ripples that physically tilt water normals & refract light!
+   */
   private buildOcean(pal: StudioPalette): void {
-    const islandVecs = ISLANDS.map((isl, idx) => new THREE.Vector4(isl.pos[0], isl.pos[1], isl.radius, idx * 1.35));
+    const islandVecs = ISLANDS.map((isl, idx) => new THREE.Vector4(isl.pos[0], isl.pos[1], isl.radius * 0.94, idx * 1.4));
 
     this.oceanMat = new THREE.ShaderMaterial({
       uniforms: {
         uTime: { value: 0 },
         uDeep: { value: new THREE.Color(pal.oceanDeep) },
         uShallow: { value: new THREE.Color(pal.oceanShallow) },
-        uGrid: { value: new THREE.Color(pal.oceanGrid) },
+        uSkyTop: { value: new THREE.Color(pal.skyTop) },
+        uSkyHorizon: { value: new THREE.Color(pal.skyHorizon) },
         uFoam: { value: new THREE.Color(pal.oceanFoam) },
         uAccent: { value: new THREE.Color(pal.accent) },
         uFog: { value: new THREE.Color(pal.fog) },
@@ -301,7 +343,8 @@ export class IslandWorld {
         uniform float uTime;
         uniform vec3 uDeep;
         uniform vec3 uShallow;
-        uniform vec3 uGrid;
+        uniform vec3 uSkyTop;
+        uniform vec3 uSkyHorizon;
         uniform vec3 uFoam;
         uniform vec3 uAccent;
         uniform vec3 uFog;
@@ -310,104 +353,122 @@ export class IslandWorld {
         uniform vec4 uRipples[6];
         varying vec3 vWorldPos;
 
+        // Smooth multi-directional analytical ocean wave height
+        float waveHeight(vec2 p, float t) {
+          float w1 = sin(p.x * 1.15 + p.y * 0.55 + t * 0.95) * 0.045;
+          float w2 = cos(p.x * 0.72 - p.y * 1.38 + t * 0.78) * 0.035;
+          float w3 = sin(p.x * 2.45 - p.y * 1.95 - t * 1.35) * 0.014;
+          return w1 + w2 + w3;
+        }
+
+        // Subtle animated coastal caustic lattice
+        float causticPattern(vec2 p, float t) {
+          vec2 uv = p * 1.75;
+          float a = sin(uv.x + sin(uv.y * 1.2 + t * 0.9)) * cos(uv.y - cos(uv.x * 1.1 - t * 0.8));
+          float b = sin(uv.x * 1.4 - t * 0.7 + uv.y * 0.9) * sin(uv.y * 1.5 + t * 0.6);
+          return smoothstep(0.32, 0.88, abs(a + b) * 0.58);
+        }
+
         void main() {
           vec2 p = vWorldPos.xz;
           float distFromCenter = length(p);
 
-          // Gentle stylized architectural sea swell
-          float swell = sin(p.x * 0.55 + uTime * 0.55) * cos(p.y * 0.48 - uTime * 0.42);
-          vec3 col = mix(uDeep, uShallow, 0.35 + 0.16 * swell);
+          // 1. Compute analytical wave normal via central differences
+          float eps = 0.08;
+          float hC = waveHeight(p, uTime);
+          float hX = waveHeight(p + vec2(eps, 0.0), uTime);
+          float hZ = waveHeight(p + vec2(0.0, eps), uTime);
+          vec2 grad = vec2(hX - hC, hZ - hC) / eps;
 
-          // Hydrographic nautical chart coordinate grid
-          vec2 cell = abs(fract(p * 0.5 - 0.5) - 0.5) / fwidth(p * 0.5);
-          float gridLine = 1.0 - min(min(cell.x, cell.y), 1.0);
-          float gridFade = 1.0 - smoothstep(14.0, 34.0, distFromCenter);
-          col = mix(col, uGrid, gridLine * (uIsDark > 0.5 ? 0.28 : 0.34) * gridFade);
-
-          // Subtle registration crosshairs every 4 units
-          vec2 crossCell = fract(p * 0.25 + 0.5) - 0.5;
-          float crossH = smoothstep(0.018, 0.004, abs(crossCell.y)) * step(abs(crossCell.x), 0.045);
-          float crossV = smoothstep(0.018, 0.004, abs(crossCell.x)) * step(abs(crossCell.y), 0.045);
-          float crossMark = max(crossH, crossV) * gridFade;
-          col = mix(col, uGrid, crossMark * 0.55);
-
-          // Analytical shoreline shallows, architectural leeward contact shadow & animated contour rings
-          float minEdge = 99.0;
-          float foamAccum = 0.0;
-          float shadowAccum = 0.0;
-          vec2 shadowDir = normalize(vec2(-11.0, -9.0));
-          for (int i = 0; i < 4; i++) {
-            vec4 isl = uIslands[i];
-            vec2 rel = p - isl.xy;
-            float d = length(rel) - isl.z;
-            minEdge = min(minEdge, d);
-
-            // Soft architectural contact shadow cast onto the water away from the key light
-            vec2 shadowRel = p - (isl.xy + shadowDir * 0.42);
-            float ds = length(shadowRel) - isl.z * 0.96;
-            float castMask = (1.0 - smoothstep(-0.1, 0.55, ds)) * smoothstep(-0.2, 0.15, d);
-            shadowAccum = max(shadowAccum, castMask);
-
-            if (d > -0.25 && d < 2.1) {
-              // Shallow coastal halo
-              float shallowMask = 1.0 - smoothstep(-0.1, 1.8, d);
-              col = mix(col, uShallow, shallowMask * 0.55);
-
-              // Inner crisp shoreline contour
-              float shoreLine = smoothstep(0.11, 0.02, abs(d - 0.06));
-              // Two gentle animated outward-breathing tide rings
-              float tidePhase1 = fract(uTime * 0.18 + isl.w * 0.25);
-              float ringR1 = 0.12 + tidePhase1 * 1.15;
-              float ring1 = smoothstep(0.065, 0.012, abs(d - ringR1)) * (1.0 - tidePhase1) * smoothstep(0.0, 0.15, tidePhase1);
-
-              float tidePhase2 = fract(uTime * 0.18 + isl.w * 0.25 + 0.5);
-              float ringR2 = 0.12 + tidePhase2 * 1.15;
-              float ring2 = smoothstep(0.055, 0.012, abs(d - ringR2)) * (1.0 - tidePhase2) * smoothstep(0.0, 0.15, tidePhase2);
-
-              foamAccum = max(foamAccum, max(shoreLine * 0.72, max(ring1 * 0.52, ring2 * 0.42)));
-            }
-          }
-
-          col *= 1.0 - shadowAccum * (uIsDark > 0.5 ? 0.34 : 0.14);
-          vec3 foamCol = uIsDark > 0.5 ? mix(uGrid, uFoam, 0.52) : uFoam;
-          col = mix(col, foamCol, clamp(foamAccum, 0.0, 0.85));
-
-          // Interactive tap & boat wake ripples (crisp signal-green / foam expansion rings)
+          // Inject interactive tactile ripples right into the surface normal gradient!
+          float rippleRingVis = 0.0;
           for (int i = 0; i < 6; i++) {
             vec4 rip = uRipples[i];
             float age = uTime - rip.z;
             if (age > 0.0 && age < 2.2 && rip.w > 0.01) {
               float t = age / 2.2;
-              float radius = 0.18 + t * (2.6 + rip.w * 1.4);
-              float d = length(p - rip.xy);
-              float thickness = mix(0.08, 0.028, t);
-              float ring = smoothstep(thickness, 0.008, abs(d - radius));
-              float ring2 = smoothstep(thickness * 0.8, 0.008, abs(d - max(0.0, radius - 0.36))) * 0.45;
-              float alpha = max(ring, ring2) * (1.0 - t) * (1.0 - t) * min(1.0, rip.w);
-              vec3 ripColor = mix(uFoam, uAccent, 0.72);
-              col = mix(col, ripColor, clamp(alpha * 0.88, 0.0, 0.9));
+              float radius = 0.18 + t * (2.8 + rip.w * 1.4);
+              vec2 toP = p - rip.xy;
+              float d = length(toP);
+              float band = d - radius;
+              float env = exp(-band * band * 26.0) * (1.0 - t) * (1.0 - t) * rip.w;
+              if (d > 0.001) {
+                grad += normalize(toP) * sin(band * 15.0) * env * 0.34;
+              }
+              float crispRing = smoothstep(0.06, 0.008, abs(band)) * (1.0 - t) * (1.0 - t) * min(1.0, rip.w);
+              rippleRingVis = max(rippleRingVis, crispRing);
             }
           }
 
-          // Subtle calm wave dashes across open water
-          float dashWave = sin(p.x * 2.1 + p.y * 0.7 + uTime * 0.85) * sin(p.y * 1.6 - uTime * 0.4);
-          float sparkle = smoothstep(0.92, 0.99, dashWave) * smoothstep(0.4, 2.2, minEdge) * gridFade;
-          col = mix(col, uFoam, sparkle * (uIsDark > 0.5 ? 0.12 : 0.25));
+          vec3 N = normalize(vec3(-grad.x, 1.0, -grad.y));
+          vec3 V = normalize(cameraPosition - vWorldPos);
+          vec3 L = normalize(vec3(13.5, 14.5, 9.5));
+          vec3 H = normalize(L + V);
 
-          // Smooth architectural horizon fog blend
-          float fogFactor = smoothstep(22.0, 56.0, distFromCenter);
-          col = mix(col, uFog, fogFactor);
+          // 2. Depth & coastal shelf gradient around every island
+          float shallowMix = 0.0;
+          float foamAccum = 0.0;
+          float shadowAccum = 0.0;
+          vec2 shadowDir = normalize(vec2(-13.5, -9.5));
 
-          gl_FragColor = vec4(col, 1.0);
+          for (int i = 0; i < 4; i++) {
+            vec4 isl = uIslands[i];
+            vec2 rel = p - isl.xy;
+            float d = length(rel) - isl.z;
+
+            // Soft leeward contact shadow cast across water
+            float ds = length(p - (isl.xy + shadowDir * 0.48)) - isl.z * 0.96;
+            shadowAccum = max(shadowAccum, (1.0 - smoothstep(-0.15, 0.72, ds)) * smoothstep(-0.18, 0.14, d));
+
+            if (d > -0.4 && d < 2.6) {
+              float sMask = 1.0 - smoothstep(-0.15, 2.2, d);
+              shallowMix = max(shallowMix, sMask * sMask);
+
+              // Subtle animated lacy foam lapping against the island coast
+              float waveLace = sin(atan(rel.y, rel.x) * 9.0 + uTime * 1.3 + isl.w) * 0.045;
+              float shoreFoam = smoothstep(0.14, 0.015, abs(d - 0.05 + waveLace));
+              float phase = fract(uTime * 0.19 + isl.w * 0.25);
+              float outerR = 0.1 + phase * 0.95;
+              float outerFoam = smoothstep(0.055, 0.01, abs(d - outerR + waveLace * 0.7)) * (1.0 - phase) * smoothstep(0.0, 0.15, phase);
+              foamAccum = max(foamAccum, max(shoreFoam * 0.74, outerFoam * 0.42));
+            }
+          }
+
+          // Base sea color + luminous coastal shallow tint + gentle underwater caustics
+          vec3 coastalTint = mix(uShallow, uAccent, uIsDark > 0.5 ? 0.14 : 0.11);
+          vec3 waterCol = mix(uDeep, coastalTint, clamp(shallowMix * 0.85, 0.0, 1.0));
+          float caustics = causticPattern(p, uTime) * shallowMix * (1.0 - shallowMix * 0.35);
+          waterCol += mix(uFoam, uAccent, 0.35) * caustics * (uIsDark > 0.5 ? 0.08 : 0.12);
+
+          // 3. Physical Fresnel sky reflection + crisp specular sunlight glints
+          float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.4);
+          vec3 reflDir = reflect(-V, N);
+          vec3 skyRefl = mix(uSkyHorizon, uSkyTop, clamp(reflDir.y * 1.4, 0.0, 1.0));
+          waterCol = mix(waterCol, skyRefl, fresnel * (uIsDark > 0.5 ? 0.42 : 0.58));
+
+          float specBroad = pow(max(dot(N, H), 0.0), 36.0) * (uIsDark > 0.5 ? 0.16 : 0.2);
+          float specSparkle = pow(max(dot(N, H), 0.0), 160.0) * (uIsDark > 0.5 ? 0.55 : 0.72);
+          waterCol += vec3(0.95, 1.0, 0.97) * (specBroad + specSparkle);
+
+          // 4. Soft leeward shadow + crisp shoreline foam + interactive signal-green tap ripple
+          waterCol *= 1.0 - shadowAccum * (uIsDark > 0.5 ? 0.38 : 0.17);
+          vec3 foamCol = uIsDark > 0.5 ? mix(uSkyHorizon, uFoam, 0.58) : uFoam;
+          waterCol = mix(waterCol, foamCol, clamp(foamAccum, 0.0, 0.82));
+          waterCol = mix(waterCol, mix(uFoam, uAccent, 0.75), clamp(rippleRingVis * 0.82, 0.0, 0.85));
+
+          // 5. Seamless architectural horizon mist blend
+          float fogFactor = smoothstep(23.0, 58.0, distFromCenter);
+          waterCol = mix(waterCol, uFog, fogFactor);
+
+          gl_FragColor = vec4(waterCol, 1.0);
         }
       `,
     });
 
-    const geo = new THREE.PlaneGeometry(140, 140, 1, 1);
+    const geo = new THREE.PlaneGeometry(144, 144, 1, 1);
     geo.rotateX(-Math.PI / 2);
     this.oceanMesh = new THREE.Mesh(geo, this.oceanMat);
     this.oceanMesh.position.y = 0;
-    this.oceanMesh.receiveShadow = true;
     this.scene.add(this.oceanMesh);
   }
 
@@ -443,7 +504,6 @@ export class IslandWorld {
         this.buildStudioOutpostIsland(runtime, pal);
       }
 
-      // Tag every mesh in this island with its islandId for instant raycast picking
       root.traverse((obj) => {
         if (obj instanceof THREE.Mesh) {
           obj.userData.islandId = spec.id;
@@ -456,155 +516,88 @@ export class IslandWorld {
     });
   }
 
-  /** Island 01: SHORE SWEEPER — crescent cove beach, coastal lighthouse, jetty & live buried sonar signals */
+  /** Island 01: SHORE SWEEPER — sculpted crescent beach cove, detailed lighthouse, plank jetty, boulders & live beach sonar */
   private buildShoreSweeperIsland(rt: IslandRuntime, pal: StudioPalette): void {
-    const baseMat = this.registerRole('islandBase', createMatteMaterial({ color: pal.islandBase, roughness: 0.78 }));
-    const sandMat = this.registerRole('sandTone', createMatteMaterial({ color: pal.sandTone, roughness: 0.85 }));
-    const midMat = this.registerRole('islandMid', createMatteMaterial({ color: pal.islandMid, roughness: 0.72 }));
-    const topMat = this.registerRole('islandTop', createMatteMaterial({ color: pal.islandTop, roughness: 0.65 }));
-    const darkMat = this.registerRole('rockDark', createMatteMaterial({ color: pal.rockDark, roughness: 0.5 }));
-    const woodMat = this.registerRole('woodDeck', createMatteMaterial({ color: pal.woodDeck, roughness: 0.76 }));
-    const foliageMat = this.registerRole('foliageDark', createMatteMaterial({ color: pal.foliageDark, roughness: 0.68 }));
-    const accentGlowMat = this.registerRole(
-      'accentGlow',
-      createMatteMaterial({
-        color: pal.accent,
-        emissive: pal.accent,
-        emissiveIntensity: 0.9,
-        roughness: 0.25,
-      }),
-    );
+    const terrain = createSculptedTerrain({
+      radius: 2.62,
+      seed: 1.7,
+      kind: 'cove',
+      pal,
+      heightFn: (x, z, normR) => {
+        // Gentle submerged sandy shelf tapering down underwater
+        const shelf = 1 - Math.pow(normR, 2.35);
+        let h = -0.85 + shelf * 1.24;
 
-    // 1. Wide submerged coastal plinth
-    const tier0 = new THREE.Mesh(
-      createOrganicTerraceGeometry({ radius: 2.38, height: 0.34, seed: 1.2, lobes: 3, irregularity: 0.14, stretchX: 1.12, stretchZ: 0.95 }),
-      baseMat,
-    );
-    tier0.position.y = -0.14;
-    tier0.castShadow = true;
-    tier0.receiveShadow = true;
-    rt.root.add(tier0);
+        // Carved crescent sandy beach cove on the southeast (+x, +z)
+        const coveDist = Math.hypot(x - 0.72, z - 0.65);
+        h -= Math.exp(-coveDist * coveDist * 0.75) * 0.14;
 
-    // 2. Pale sandy cove terrace (main sweeping beach!)
-    const beach = new THREE.Mesh(
-      createOrganicTerraceGeometry({ radius: 1.98, height: 0.26, seed: 1.2, lobes: 3, irregularity: 0.13, stretchX: 1.1, stretchZ: 0.92 }),
-      sandMat,
-    );
-    beach.position.set(0.12, 0.16, 0.08);
-    beach.castShadow = true;
-    beach.receiveShadow = true;
-    rt.root.add(beach);
+        // Sculpted coastal headland cliff rising smoothly on the northwest (-1.02, -0.58)
+        const cliffDist = Math.hypot(x + 1.02, z + 0.58);
+        const cliffBump = Math.exp(-cliffDist * cliffDist * 0.92) * 0.92;
+        // Flat crown plateau for the lighthouse plinth
+        const flatCrown = cliffBump > 0.7 ? 0.7 + (cliffBump - 0.7) * 0.25 : cliffBump;
+        h += flatCrown;
 
-    // 3. Raised northwest headland cliff for the coastal lighthouse
-    const cliff1 = new THREE.Mesh(
-      createOrganicTerraceGeometry({ radius: 1.05, height: 0.42, seed: 3.1, lobes: 4, irregularity: 0.12, stretchX: 1.06 }),
-      midMat,
-    );
-    cliff1.position.set(-0.98, 0.38, -0.58);
-    cliff1.castShadow = true;
-    cliff1.receiveShadow = true;
-    rt.root.add(cliff1);
-
-    const cliff2 = new THREE.Mesh(
-      createOrganicTerraceGeometry({ radius: 0.68, height: 0.32, seed: 5.4, lobes: 3, irregularity: 0.1 }),
-      topMat,
-    );
-    cliff2.position.set(-1.05, 0.76, -0.62);
-    cliff2.castShadow = true;
-    cliff2.receiveShadow = true;
-    rt.root.add(cliff2);
-
-    // 4. Minimalist Coastal Lighthouse on the headland
-    const lhX = -1.06;
-    const lhZ = -0.62;
-    const lhBaseY = 1.06;
-
-    const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.28, 1.05, 16), topMat);
-    tower.position.set(lhX, lhBaseY + 0.52, lhZ);
-    tower.castShadow = true;
-    tower.receiveShadow = true;
-    rt.root.add(tower);
-
-    // Crisp jet-black stripe ring around tower
-    const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.225, 0.245, 0.2, 16), darkMat);
-    stripe.position.set(lhX, lhBaseY + 0.56, lhZ);
-    rt.root.add(stripe);
-
-    // Gallery ring
-    const gallery = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.24, 0.08, 16), darkMat);
-    gallery.position.set(lhX, lhBaseY + 1.06, lhZ);
-    gallery.castShadow = true;
-    rt.root.add(gallery);
-
-    // Glowing signal-green lantern glass
-    const lantern = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.22, 14), accentGlowMat);
-    lantern.position.set(lhX, lhBaseY + 1.2, lhZ);
-    rt.root.add(lantern);
-
-    // Lighthouse cap roof
-    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.23, 0.22, 16), darkMat);
-    cap.position.set(lhX, lhBaseY + 1.4, lhZ);
-    cap.castShadow = true;
-    rt.root.add(cap);
-
-    // Sweeping translucent signal-green lighthouse beam cone
-    const beamPivot = new THREE.Group();
-    beamPivot.position.set(lhX, lhBaseY + 1.2, lhZ);
-    const beamGeo = new THREE.ConeGeometry(0.52, 3.0, 16, 1, true);
-    beamGeo.rotateZ(Math.PI / 2);
-    beamGeo.translate(1.5, 0, 0);
-    const beamMat = new THREE.MeshBasicMaterial({
-      color: pal.accent,
-      transparent: true,
-      opacity: 0.16,
-      depthWrite: false,
-      side: THREE.DoubleSide,
+        // Subtle organic dune/rock relief
+        const relief = (sampleFbm(x * 1.25, z * 1.25, 4.1) - 0.5) * 0.16 * (1 - normR * 0.6);
+        return h + relief;
+      },
     });
-    const beamMesh = new THREE.Mesh(beamGeo, beamMat);
-    beamMesh.raycast = () => {};
-    beamPivot.add(beamMesh);
-    rt.root.add(beamPivot);
-    rt.lighthouseBeam = beamPivot;
+    this.terrains.push(terrain);
+    rt.root.add(terrain.mesh);
 
-    // 5. Minimalist coastal scrub / cypress accents beside headland
-    const treePositions: [number, number, number, number][] = [
-      [-0.36, 0.42, -1.05, 0.48],
-      [-1.55, 0.42, 0.08, 0.42],
-      [-0.58, 0.78, -0.18, 0.36],
+    const rockMat = makeMaterial(this.matReg, 'concreteDark', { color: pal.islandBase, roughness: 0.72 });
+    const trunkMat = makeMaterial(this.matReg, 'rockDark', { color: pal.rockDark, roughness: 0.78 });
+    const fDark = makeMaterial(this.matReg, 'foliageDark', { color: pal.foliageDark, roughness: 0.66 });
+    const fMid = makeMaterial(this.matReg, 'foliageMid', { color: pal.foliageMid, roughness: 0.64 });
+
+    // Multi-part architectural coastal lighthouse on the headland
+    const lh = createDetailedLighthouse(this.matReg, pal);
+    lh.group.position.set(-1.02, 0.92, -0.58);
+    rt.root.add(lh.group);
+    rt.lighthouseBeam = lh.beamPivot;
+
+    // Weathered coastal basalt boulder clusters along headland & shoreline
+    const boulders: [number, number, number, number, number][] = [
+      [-1.72, 0.14, 0.35, 0.34, 2.1],
+      [-1.45, 0.28, 0.62, 0.22, 4.4],
+      [-0.36, 0.42, -1.24, 0.32, 6.2],
+      [0.08, 0.24, -1.48, 0.24, 8.9],
+      [1.48, 0.12, -0.88, 0.26, 3.3],
+      [-0.58, 0.18, 1.38, 0.22, 7.1],
     ];
-    for (const [tx, ty, tz, s] of treePositions) {
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.25 * s, 8), darkMat);
-      trunk.position.set(tx, ty + 0.12 * s, tz);
-      const crown = new THREE.Mesh(new THREE.ConeGeometry(0.22 * s, 0.62 * s, 7), foliageMat);
-      crown.position.set(tx, ty + 0.48 * s, tz);
-      crown.castShadow = true;
-      rt.root.add(trunk, crown);
+    for (const [bx, by, bz, br, seed] of boulders) {
+      const b = createSculptedBoulder(br, seed, rockMat, 0.62);
+      b.position.set(bx, by, bz);
+      rt.root.add(b);
     }
 
-    // 6. Timber / concrete jetty pier jutting out into southeast cove
-    const pierGroup = new THREE.Group();
-    pierGroup.position.set(1.55, 0.22, 0.78);
-    pierGroup.rotation.y = -0.42;
-    const deck = new THREE.Mesh(createRoundedBox(1.35, 0.09, 0.46, 0.025, 2), woodMat);
-    deck.castShadow = true;
-    deck.receiveShadow = true;
-    pierGroup.add(deck);
-
-    for (const px of [-0.45, 0.05, 0.55]) {
-      for (const pz of [-0.17, 0.17]) {
-        const piling = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.42, 8), darkMat);
-        piling.position.set(px, -0.14, pz);
-        pierGroup.add(piling);
-      }
+    // Wind-sculpted coastal pines tucked behind the lighthouse ridge
+    for (const [px, py, pz, s, seed] of [
+      [-0.42, 0.56, -0.82, 0.68, 1.4],
+      [-1.56, 0.38, -0.02, 0.56, 3.9],
+      [-0.95, 0.48, -1.28, 0.52, 6.1],
+    ]) {
+      const pine = createCoastalPine(s, seed, trunkMat, fDark, fMid);
+      pine.position.set(px, py, pz);
+      rt.root.add(pine);
     }
-    // Tiny glowing pier end bollard
-    const pierLed = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), accentGlowMat);
-    pierLed.position.set(0.62, 0.11, 0.17);
-    pierGroup.add(pierLed);
-    rt.root.add(pierGroup);
 
-    // 7. Buried Shore Sweeper signal nodes & live beach sonar sweep ring!
-    const sonarGeo = new THREE.RingGeometry(0.88, 1.0, 48);
+    // 13-plank timber jetty with pilings & hanging green harbor lantern
+    const jetty = createDetailedJetty(this.matReg, pal);
+    jetty.position.set(1.52, 0.22, 0.88);
+    jetty.rotation.y = -0.44;
+    rt.root.add(jetty);
+
+    // Miniature Shore Sweeper metal detector + field crate resting on the cove beach
+    const detector = createBeachDetectorProp(this.matReg, pal);
+    detector.position.set(-0.24, 0.36, 0.85);
+    detector.rotation.y = 0.55;
+    rt.root.add(detector);
+
+    // Live beach sonar ring + 3 hidden metallic tokens buried beneath the cove sand!
+    const sonarGeo = new THREE.RingGeometry(0.9, 1.0, 56);
     sonarGeo.rotateX(-Math.PI / 2);
     const sonarMat = new THREE.MeshBasicMaterial({
       color: pal.accent,
@@ -613,132 +606,140 @@ export class IslandWorld {
       side: THREE.DoubleSide,
       depthWrite: false,
     });
+    this.accentBasicMats.push(sonarMat);
     const sonarRing = new THREE.Mesh(sonarGeo, sonarMat);
-    sonarRing.position.set(0.45, 0.445, 0.35);
+    sonarRing.position.set(0.42, 0.36, 0.35);
     sonarRing.raycast = () => {};
     rt.root.add(sonarRing);
     rt.sonarRing = sonarRing;
 
-    const nodeCoords: [number, number][] = [
-      [0.35, 0.65],
-      [1.08, -0.08],
-      [0.12, -0.45],
-    ];
-    const tokenMat = this.registerRole(
-      'letterAccent',
-      createMatteMaterial({ color: pal.accent, roughness: 0.22, metalness: 0.55 }),
-    );
-    const ringMatBase = new THREE.MeshBasicMaterial({
+    const tokenMat = makeMaterial(this.matReg, 'letterAccent', {
       color: pal.accent,
-      transparent: true,
-      opacity: 0.0,
-      side: THREE.DoubleSide,
-      depthWrite: false,
+      roughness: 0.2,
+      metalness: 0.72,
     });
 
-    rt.buriedNodes = nodeCoords.map(([nx, nz]) => {
-      const tokenMesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), tokenMat);
-      tokenMesh.position.set(nx, 0.3, nz);
+    const nodeCoords: [number, number, number][] = [
+      [0.38, 0.3, 0.78],
+      [1.05, 0.28, -0.04],
+      [0.14, 0.38, -0.36],
+    ];
+    rt.buriedNodes = nodeCoords.map(([nx, ny, nz]) => {
+      // Sculpted bevel-rimmed finder coin token
+      const tokenMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.04, 18), tokenMat);
+      tokenMesh.rotation.z = Math.PI / 2;
+      tokenMesh.position.set(nx, ny, nz);
       tokenMesh.visible = false;
       tokenMesh.castShadow = true;
       rt.root.add(tokenMesh);
 
-      const nRingGeo = new THREE.RingGeometry(0.14, 0.2, 24);
+      const nRingGeo = new THREE.RingGeometry(0.15, 0.21, 28);
       nRingGeo.rotateX(-Math.PI / 2);
-      const nRing = new THREE.Mesh(nRingGeo, ringMatBase.clone());
-      nRing.position.set(nx, 0.442, nz);
+      const nRingMat = new THREE.MeshBasicMaterial({
+        color: pal.accent,
+        transparent: true,
+        opacity: 0,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      this.accentBasicMats.push(nRingMat);
+      const nRing = new THREE.Mesh(nRingGeo, nRingMat);
+      nRing.position.set(nx, ny + 0.08, nz);
       nRing.raycast = () => {};
       rt.root.add(nRing);
 
-      const dist = Math.hypot(nx - 0.45, nz - 0.35);
       return {
-        localPos: new THREE.Vector3(nx, 0.44, nz),
+        localPos: new THREE.Vector3(nx, ny, nz),
         tokenMesh,
         ringMesh: nRing,
         revealTimer: 0,
         triggered: false,
-        distFromOrigin: dist,
+        distFromOrigin: Math.hypot(nx - 0.42, nz - 0.35),
       };
     });
 
-    // 8. Bobbing coastal marker buoy off the southwest shore
-    const buoy = this.createBuoyMesh(darkMat, topMat, accentGlowMat);
-    const buoyBase = new THREE.Vector3(-1.82, 0.02, 1.38);
+    // Detailed coastal marker buoy bobbing off southwest shore
+    const buoy = createDetailedBuoy(this.matReg, pal);
+    const buoyBase = new THREE.Vector3(-2.05, 0.01, 1.55);
     buoy.position.copy(buoyBase);
     rt.root.add(buoy);
     rt.buoys = [{ mesh: buoy, basePos: buoyBase, phase: 0.6, vel: 0, y: 0 }];
   }
 
-  /** Island 02: UNTITLED #02 — dramatic stepped concrete mountain mesa with emerald pines & summit beacon */
+  /** Island 02: UNTITLED #02 — sculpted basalt cliff ridge, wind-sculpted coastal pines & cantilevered lookout */
   private buildMesaIsland(rt: IslandRuntime, pal: StudioPalette): void {
-    const baseMat = this.registerRole('islandBase', createMatteMaterial({ color: pal.islandBase, roughness: 0.78 }));
-    const midMat = this.registerRole('islandMid', createMatteMaterial({ color: pal.islandMid, roughness: 0.72 }));
-    const topMat = this.registerRole('islandTop', createMatteMaterial({ color: pal.islandTop, roughness: 0.64 }));
-    const darkMat = this.registerRole('rockDark', createMatteMaterial({ color: pal.rockDark, roughness: 0.48 }));
-    const foliageDark = this.registerRole('foliageDark', createMatteMaterial({ color: pal.foliageDark, roughness: 0.68 }));
-    const foliageMid = this.registerRole('foliageMid', createMatteMaterial({ color: pal.foliageMid, roughness: 0.65 }));
-    const accentGlow = this.registerRole(
-      'accentGlow',
-      createMatteMaterial({ color: pal.accent, emissive: pal.accent, emissiveIntensity: 0.95, roughness: 0.25 }),
-    );
+    const terrain = createSculptedTerrain({
+      radius: 2.35,
+      seed: 5.4,
+      kind: 'mesa',
+      pal,
+      heightFn: (x, z, normR) => {
+        const core = Math.max(0, 1 - Math.pow(normR, 2.0));
+        // Terraced basalt steps via smooth stepped elevation curve
+        const raw = core * 1.92;
+        const stepped = Math.floor(raw * 2.2) / 2.2 + Math.pow((raw * 2.2) % 1, 2.4) / 2.2;
+        const ridge = Math.exp(-((x + 0.25) * (x + 0.25) + (z + 0.2) * (z + 0.2)) * 1.1) * 0.58;
+        const n = (sampleFbm(x * 1.35, z * 1.35, 9.2) - 0.5) * 0.22 * (1 - normR * 0.5);
+        return -0.82 + stepped * 1.1 + ridge + n;
+      },
+    });
+    this.terrains.push(terrain);
+    rt.root.add(terrain.mesh);
 
-    const tiers = [
-      { r: 2.05, h: 0.36, y: -0.12, x: 0, z: 0, seed: 2.4, mat: baseMat },
-      { r: 1.62, h: 0.46, y: 0.22, x: -0.1, z: -0.06, seed: 4.1, mat: midMat },
-      { r: 1.15, h: 0.52, y: 0.64, x: -0.18, z: -0.14, seed: 6.2, mat: topMat },
-      { r: 0.68, h: 0.44, y: 1.12, x: -0.22, z: -0.18, seed: 8.5, mat: midMat },
-    ];
-    for (const t of tiers) {
-      const m = new THREE.Mesh(
-        createOrganicTerraceGeometry({ radius: t.r, height: t.h, seed: t.seed, lobes: 4, irregularity: 0.13 }),
-        t.mat,
-      );
-      m.position.set(t.x, t.y, t.z);
-      m.castShadow = true;
-      m.receiveShadow = true;
-      rt.root.add(m);
-    }
+    const concreteLight = makeMaterial(this.matReg, 'concreteLight', { color: pal.islandTop, roughness: 0.55 });
+    const metalDark = makeMaterial(this.matReg, 'metalDark', { color: pal.rockDark, roughness: 0.38, metalness: 0.58 });
+    const brushed = makeMaterial(this.matReg, 'metalBrushed', { color: '#C8CFCB', roughness: 0.26, metalness: 0.8 });
+    const trunkMat = makeMaterial(this.matReg, 'rockDark', { color: pal.rockDark, roughness: 0.78 });
+    const fDark = makeMaterial(this.matReg, 'foliageDark', { color: pal.foliageDark, roughness: 0.66 });
+    const fMid = makeMaterial(this.matReg, 'foliageMid', { color: pal.foliageMid, roughness: 0.64 });
+    const accentGlow = makeMaterial(this.matReg, 'accentGlow', {
+      color: pal.accent,
+      emissive: pal.accent,
+      emissiveIntensity: 1.35,
+      roughness: 0.2,
+    });
 
-    // Minimalist faceted pine trees perched on terraces
-    const pines: [number, number, number, number, boolean][] = [
-      [0.85, 0.66, 0.48, 0.72, false],
-      [0.52, 1.14, -0.68, 0.62, true],
-      [-1.08, 0.66, 0.55, 0.66, false],
-      [-0.85, 1.14, -0.78, 0.55, true],
-      [0.18, 0.66, 1.1, 0.5, false],
-    ];
-    rt.hopTargets = [];
-    for (const [px, py, pz, s, bright] of pines) {
-      const tree = new THREE.Group();
-      tree.position.set(px, py, pz);
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.055, 0.28 * s, 7), darkMat);
-      trunk.position.y = 0.14 * s;
-      const c1 = new THREE.Mesh(new THREE.ConeGeometry(0.28 * s, 0.56 * s, 6), bright ? foliageMid : foliageDark);
-      c1.position.y = 0.48 * s;
-      c1.castShadow = true;
-      const c2 = new THREE.Mesh(new THREE.ConeGeometry(0.2 * s, 0.46 * s, 6), bright ? foliageDark : foliageMid);
-      c2.position.y = 0.78 * s;
-      c2.castShadow = true;
-      tree.add(trunk, c1, c2);
-      rt.root.add(tree);
-      rt.hopTargets.push({ mesh: tree, baseY: py, vel: 0, y: 0, delay: 0 });
-    }
+    // Cantilevered brutalist concrete lookout bunker embedded into the upper ridge
+    const bunker = new THREE.Mesh(createRoundedBox(0.95, 0.36, 0.72, 0.04, 2), concreteLight);
+    bunker.position.set(-0.22, 1.48, -0.18);
+    bunker.rotation.y = 0.35;
+    bunker.castShadow = true;
+    bunker.receiveShadow = true;
+    rt.root.add(bunker);
 
-    // Summit radio beacon mast
-    const mastX = -0.22;
-    const mastZ = -0.18;
-    const mastBaseY = 1.56;
-    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.06, 0.92, 10), darkMat);
-    mast.position.set(mastX, mastBaseY + 0.46, mastZ);
+    // Panoramic dark glass slit + glowing inner green telemetry bar
+    const windowSlit = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.11, 0.74), metalDark);
+    windowSlit.position.set(-0.22, 1.5, -0.18);
+    windowSlit.rotation.y = 0.35;
+    const innerGlow = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.04, 0.75), accentGlow);
+    innerGlow.position.set(-0.22, 1.5, -0.18);
+    innerGlow.rotation.y = 0.35;
+    rt.root.add(windowSlit, innerGlow);
+
+    // Slim steel telemetry mast + slowly rotating radar dish + summit green beacon
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.036, 0.92, 10), brushed);
+    mast.position.set(-0.28, 2.08, -0.22);
     mast.castShadow = true;
     rt.root.add(mast);
 
-    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 12), accentGlow);
-    orb.position.set(mastX, mastBaseY + 0.96, mastZ);
+    const dishPivot = new THREE.Group();
+    dishPivot.position.set(-0.28, 2.26, -0.22);
+    const dish = new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.38), concreteLight);
+    dish.rotation.z = -Math.PI * 0.42;
+    dish.position.x = 0.06;
+    const dishTip = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.16, 6), metalDark);
+    dishTip.rotation.z = -Math.PI * 0.42;
+    dishTip.position.x = 0.14;
+    dishPivot.add(dish, dishTip);
+    rt.root.add(dishPivot);
+    rt.radarDish = dishPivot;
+
+    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 10), accentGlow);
+    orb.position.set(-0.28, 2.56, -0.22);
     rt.root.add(orb);
     rt.beaconOrb = orb;
 
-    const bRingGeo = new THREE.RingGeometry(0.16, 0.24, 32);
+    const bRingGeo = new THREE.RingGeometry(0.14, 0.21, 36);
     bRingGeo.rotateX(-Math.PI / 2);
     const bRingMat = new THREE.MeshBasicMaterial({
       color: pal.accent,
@@ -747,95 +748,124 @@ export class IslandWorld {
       side: THREE.DoubleSide,
       depthWrite: false,
     });
+    this.accentBasicMats.push(bRingMat);
     const bRing = new THREE.Mesh(bRingGeo, bRingMat);
-    bRing.position.set(mastX, mastBaseY + 0.96, mastZ);
+    bRing.position.set(-0.28, 2.56, -0.22);
     bRing.raycast = () => {};
     rt.root.add(bRing);
     rt.beaconRing = bRing;
+
+    // 5 wind-sculpted layered coastal pines along the mid-cliffs
+    rt.hopTargets = [];
+    for (const [px, py, pz, s, seed] of [
+      [0.86, 0.56, 0.45, 0.72, 2.1],
+      [0.48, 0.88, -0.78, 0.64, 4.7],
+      [-1.12, 0.62, 0.52, 0.68, 7.2],
+      [-0.95, 0.84, -0.82, 0.56, 9.5],
+      [0.24, 0.48, 1.12, 0.52, 11.3],
+    ]) {
+      const pine = createCoastalPine(s, seed, trunkMat, fDark, fMid);
+      pine.position.set(px, py, pz);
+      rt.root.add(pine);
+      rt.hopTargets.push({ mesh: pine, baseY: py, vel: 0, y: 0, delay: 0 });
+    }
   }
 
-  /** Island 03: POCKET LAB — twin concrete atolls linked by minimalist footbridge + tactile signal cubes & buoys */
+  /** Island 03: POCKET LAB — twin sculpted atolls joined by a cable-stayed suspension footbridge + machined hardware totems */
   private buildPocketLabIsland(rt: IslandRuntime, pal: StudioPalette): void {
-    const baseMat = this.registerRole('islandBase', createMatteMaterial({ color: pal.islandBase, roughness: 0.78 }));
-    const midMat = this.registerRole('islandMid', createMatteMaterial({ color: pal.islandMid, roughness: 0.72 }));
-    const topMat = this.registerRole('islandTop', createMatteMaterial({ color: pal.islandTop, roughness: 0.64 }));
-    const darkMat = this.registerRole('rockDark', createMatteMaterial({ color: pal.rockDark, roughness: 0.48 }));
-    const woodMat = this.registerRole('woodDeck', createMatteMaterial({ color: pal.woodDeck, roughness: 0.75 }));
-    const accentMat = this.registerRole('letterAccent', createMatteMaterial({ color: pal.accent, roughness: 0.34, metalness: 0.1 }));
-    const accentGlow = this.registerRole(
-      'accentGlow',
-      createMatteMaterial({ color: pal.accent, emissive: pal.accent, emissiveIntensity: 0.9, roughness: 0.25 }),
-    );
-
-    // Main western islet
-    const mainBase = new THREE.Mesh(
-      createOrganicTerraceGeometry({ radius: 1.55, height: 0.32, seed: 7.3, lobes: 3, irregularity: 0.1 }),
-      baseMat,
-    );
-    mainBase.position.set(-0.55, -0.1, 0.08);
-    mainBase.castShadow = true;
-    mainBase.receiveShadow = true;
-    rt.root.add(mainBase);
-
-    const mainTop = new THREE.Mesh(
-      createOrganicTerraceGeometry({ radius: 1.24, height: 0.28, seed: 7.3, lobes: 3, irregularity: 0.09 }),
-      topMat,
-    );
-    mainTop.position.set(-0.55, 0.2, 0.08);
-    mainTop.castShadow = true;
-    mainTop.receiveShadow = true;
-    rt.root.add(mainTop);
+    // Main western sculpted atoll
+    const mainTerrain = createSculptedTerrain({
+      radius: 1.72,
+      seed: 8.3,
+      kind: 'atoll',
+      pal,
+      heightFn: (x, z, normR) => {
+        const dome = Math.max(0, 1 - Math.pow(normR, 2.4));
+        const flatTop = Math.min(0.46, dome * 0.92);
+        const n = (sampleFbm(x * 1.4, z * 1.4, 3.3) - 0.5) * 0.08;
+        return -0.78 + dome * 0.72 + flatTop + n;
+      },
+    });
+    mainTerrain.mesh.position.set(-0.62, 0, 0.1);
+    this.terrains.push(mainTerrain);
+    rt.root.add(mainTerrain.mesh);
 
     // Companion eastern islet
-    const sideBase = new THREE.Mesh(
-      createOrganicTerraceGeometry({ radius: 0.96, height: 0.28, seed: 9.8, lobes: 3, irregularity: 0.11 }),
-      baseMat,
-    );
-    sideBase.position.set(1.28, -0.1, -0.35);
-    sideBase.castShadow = true;
-    sideBase.receiveShadow = true;
-    rt.root.add(sideBase);
+    const sideTerrain = createSculptedTerrain({
+      radius: 1.08,
+      seed: 12.1,
+      kind: 'atoll',
+      pal,
+      heightFn: (x, z, normR) => {
+        const dome = Math.max(0, 1 - Math.pow(normR, 2.3));
+        const flatTop = Math.min(0.36, dome * 0.84);
+        const n = (sampleFbm(x * 1.6, z * 1.6, 7.7) - 0.5) * 0.07;
+        return -0.72 + dome * 0.68 + flatTop + n;
+      },
+    });
+    sideTerrain.mesh.position.set(1.36, 0, -0.34);
+    this.terrains.push(sideTerrain);
+    rt.root.add(sideTerrain.mesh);
 
-    const sideTop = new THREE.Mesh(
-      createOrganicTerraceGeometry({ radius: 0.72, height: 0.24, seed: 9.8, lobes: 3, irregularity: 0.09 }),
-      midMat,
-    );
-    sideTop.position.set(1.28, 0.16, -0.35);
-    sideTop.castShadow = true;
-    sideTop.receiveShadow = true;
-    rt.root.add(sideTop);
+    const metalDark = makeMaterial(this.matReg, 'metalDark', { color: pal.rockDark, roughness: 0.34, metalness: 0.62 });
+    const brushed = makeMaterial(this.matReg, 'metalBrushed', { color: '#C8CFCB', roughness: 0.24, metalness: 0.82 });
+    const woodMat = makeMaterial(this.matReg, 'woodPlank', { color: pal.woodDeck, roughness: 0.76 });
+    const accentMat = makeMaterial(this.matReg, 'letterAccent', { color: pal.accent, roughness: 0.28, metalness: 0.14 });
 
-    // Minimalist arched concrete/timber bridge linking the twin islets
-    const bridge = new THREE.Mesh(createRoundedBox(1.15, 0.09, 0.34, 0.03, 2), woodMat);
-    bridge.position.set(0.42, 0.38, -0.14);
-    bridge.rotation.y = 0.24;
-    bridge.castShadow = true;
-    bridge.receiveShadow = true;
-    rt.root.add(bridge);
+    // Minimalist cable-stayed suspension footbridge linking the twin islets!
+    const bridgeGroup = new THREE.Group();
+    bridgeGroup.position.set(0.46, 0.44, -0.14);
+    bridgeGroup.rotation.y = 0.22;
 
-    // Playful tactile stacked prototype blocks on the main atoll (hop in sequence when tapped!)
-    const blockSpecs: { pos: [number, number, number]; size: [number, number, number]; mat: THREE.Material; rotY: number }[] = [
-      { pos: [-0.88, 0.68, -0.15], size: [0.52, 0.44, 0.52], mat: darkMat, rotY: 0.2 },
-      { pos: [-0.25, 0.64, 0.25], size: [0.46, 0.36, 0.46], mat: accentMat, rotY: -0.3 },
-      { pos: [-0.55, 0.59, -0.68], size: [0.38, 0.26, 0.38], mat: midMat, rotY: 0.45 },
-      { pos: [1.28, 0.58, -0.35], size: [0.44, 0.38, 0.44], mat: darkMat, rotY: 0.15 },
+    // 10 curved wooden deck slats
+    for (let i = 0; i < 10; i++) {
+      const t = i / 9;
+      const bx = -0.62 + t * 1.24;
+      const archY = Math.sin(t * Math.PI) * 0.12;
+      const slat = new THREE.Mesh(createRoundedBox(0.1, 0.032, 0.36, 0.008, 2), woodMat);
+      slat.position.set(bx, archY, 0);
+      slat.castShadow = true;
+      bridgeGroup.add(slat);
+    }
+
+    // Twin slim steel pylons + diagonal stay cables
+    for (const px of [-0.46, 0.46]) {
+      for (const pz of [-0.18, 0.18]) {
+        const pylon = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.018, 0.62, 8), metalDark);
+        pylon.position.set(px, 0.32, pz);
+        pylon.castShadow = true;
+        bridgeGroup.add(pylon);
+      }
+      const crossbar = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.38, 8), brushed);
+      crossbar.rotation.x = Math.PI / 2;
+      crossbar.position.set(px, 0.56, 0);
+      bridgeGroup.add(crossbar);
+    }
+    rt.root.add(bridgeGroup);
+
+    // Sculpted precision hardware totems (stacked rounded chamfered modules with brushed metal collars)
+    const totemSpecs: { pos: [number, number, number]; size: [number, number, number]; mat: THREE.Material; rotY: number }[] = [
+      { pos: [-0.92, 0.62, -0.14], size: [0.48, 0.42, 0.48], mat: metalDark, rotY: 0.24 },
+      { pos: [-0.32, 0.58, 0.32], size: [0.42, 0.34, 0.42], mat: accentMat, rotY: -0.28 },
+      { pos: [-0.6, 0.55, -0.64], size: [0.36, 0.26, 0.36], mat: brushed, rotY: 0.48 },
+      { pos: [1.38, 0.52, -0.34], size: [0.42, 0.38, 0.42], mat: metalDark, rotY: 0.18 },
     ];
     rt.hopTargets = [];
-    for (const bs of blockSpecs) {
-      const m = new THREE.Mesh(createRoundedBox(bs.size[0], bs.size[1], bs.size[2], 0.06, 3), bs.mat);
-      m.position.set(bs.pos[0], bs.pos[1], bs.pos[2]);
-      m.rotation.y = bs.rotY;
+    for (const ts of totemSpecs) {
+      const m = new THREE.Mesh(createRoundedBox(ts.size[0], ts.size[1], ts.size[2], 0.065, 3), ts.mat);
+      m.position.set(ts.pos[0], ts.pos[1], ts.pos[2]);
+      m.rotation.y = ts.rotY;
       m.castShadow = true;
       m.receiveShadow = true;
       rt.root.add(m);
-      rt.hopTargets.push({ mesh: m, baseY: bs.pos[1], vel: 0, y: 0, delay: 0 });
+      rt.hopTargets.push({ mesh: m, baseY: ts.pos[1], vel: 0, y: 0, delay: 0 });
     }
 
-    // Two floating tethered signal buoys around the atoll
-    const buoy1 = this.createBuoyMesh(darkMat, topMat, accentGlow);
-    const buoy2 = this.createBuoyMesh(darkMat, topMat, accentGlow);
-    const bPos1 = new THREE.Vector3(0.42, 0.02, 1.32);
-    const bPos2 = new THREE.Vector3(1.88, 0.02, 0.72);
+    // Two detailed steel-cage channel buoys
+    const buoy1 = createDetailedBuoy(this.matReg, pal);
+    const buoy2 = createDetailedBuoy(this.matReg, pal);
+    const bPos1 = new THREE.Vector3(0.42, 0.01, 1.48);
+    const bPos2 = new THREE.Vector3(2.05, 0.01, 0.68);
     buoy1.position.copy(bPos1);
     buoy2.position.copy(bPos2);
     rt.root.add(buoy1, buoy2);
@@ -845,189 +875,37 @@ export class IslandWorld {
     ];
   }
 
-  /** Island 04: VDV STUDIO — architectural harbor outpost with sculpted 3D V · D · V coastal monument */
+  /** Island 04: VDV STUDIO — sculpted coastal rock shelf + cantilevered concrete harbor & sculpted 3D V · D · V monument */
   private buildStudioOutpostIsland(rt: IslandRuntime, pal: StudioPalette): void {
-    const baseMat = this.registerRole('islandBase', createMatteMaterial({ color: pal.islandBase, roughness: 0.78 }));
-    const midMat = this.registerRole('islandMid', createMatteMaterial({ color: pal.islandMid, roughness: 0.7 }));
-    const topMat = this.registerRole('islandTop', createMatteMaterial({ color: pal.islandTop, roughness: 0.62 }));
-    const woodMat = this.registerRole('woodDeck', createMatteMaterial({ color: pal.woodDeck, roughness: 0.75 }));
-    const darkMat = this.registerRole('rockDark', createMatteMaterial({ color: pal.rockDark, roughness: 0.48 }));
-    const letterPrimary = this.registerRole(
-      'letterPrimary',
-      createMatteMaterial({ color: pal.letterPrimary, roughness: 0.36, metalness: 0.1 }),
-    );
-    const letterAccent = this.registerRole(
-      'letterAccent',
-      createMatteMaterial({ color: pal.letterAccent, roughness: 0.32, metalness: 0.08 }),
-    );
-    const accentGlow = this.registerRole(
-      'accentGlow',
-      createMatteMaterial({ color: pal.accent, emissive: pal.accent, emissiveIntensity: 0.9, roughness: 0.25 }),
-    );
-
-    // Organic outer harbor rock shelf
-    const rockBase = new THREE.Mesh(
-      createOrganicTerraceGeometry({ radius: 2.18, height: 0.34, seed: 4.9, lobes: 4, irregularity: 0.11, stretchX: 1.15, stretchZ: 0.92 }),
-      baseMat,
-    );
-    rockBase.position.y = -0.12;
-    rockBase.castShadow = true;
-    rockBase.receiveShadow = true;
-    rt.root.add(rockBase);
-
-    // Architectural concrete harbor slab mounted cleanly atop the rock
-    const plinth = new THREE.Mesh(createRoundedBox(3.25, 0.32, 2.2, 0.09, 3), topMat);
-    plinth.position.set(0, 0.34, -0.05);
-    plinth.castShadow = true;
-    plinth.receiveShadow = true;
-    rt.root.add(plinth);
-
-    // Back breakwater ridge
-    const ridge = new THREE.Mesh(createRoundedBox(3.0, 0.22, 0.34, 0.06, 2), midMat);
-    ridge.position.set(0, 0.6, -0.92);
-    ridge.castShadow = true;
-    ridge.receiveShadow = true;
-    rt.root.add(ridge);
-
-    // Harbor timber pier extending south
-    const pier = new THREE.Mesh(createRoundedBox(0.56, 0.1, 1.15, 0.03, 2), woodMat);
-    pier.position.set(-1.1, 0.22, 1.45);
-    pier.castShadow = true;
-    pier.receiveShadow = true;
-    rt.root.add(pier);
-
-    // Harbor signal mast on the eastern corner
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.85, 10), darkMat);
-    post.position.set(1.38, 0.9, 0.72);
-    const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 10), accentGlow);
-    beacon.position.set(1.38, 1.36, 0.72);
-    rt.root.add(post, beacon);
-    rt.beaconOrb = beacon;
-
-    // Sculpted 3D V · D · V Harbor Monument Letters
-    const vGeo = createBeveledLetterGeometry('V', 0.54);
-    const dGeo = createBeveledLetterGeometry('D', 0.54);
-    const letterScale = 0.52;
-    const baseLetterY = 1.01;
-
-    const specs = [
-      { geo: vGeo, mat: letterPrimary, x: -0.98 },
-      { geo: dGeo, mat: letterAccent, x: 0.0 },
-      { geo: vGeo, mat: letterPrimary, x: 0.98 },
-    ];
-    rt.hopTargets = [];
-    for (const s of specs) {
-      const m = new THREE.Mesh(s.geo, s.mat);
-      m.scale.setScalar(letterScale);
-      m.position.set(s.x, baseLetterY, -0.02);
-      m.castShadow = true;
-      m.receiveShadow = true;
-      rt.root.add(m);
-      rt.hopTargets.push({ mesh: m, baseY: baseLetterY, vel: 0, y: 0, delay: 0 });
-    }
-  }
-
-  private createBuoyMesh(
-    darkMat: THREE.Material,
-    topMat: THREE.Material,
-    glowMat: THREE.Material,
-  ): THREE.Group {
-    const g = new THREE.Group();
-    const floatRing = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.14, 0.14, 14), darkMat);
-    floatRing.position.y = 0.04;
-    floatRing.castShadow = true;
-    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.34, 8), topMat);
-    mast.position.y = 0.24;
-    const light = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), glowMat);
-    light.position.y = 0.44;
-    g.add(floatRing, mast, light);
-    return g;
-  }
-
-  /** Minimalist sailing VDV studio skiff */
-  private buildSkiff(pal: StudioPalette): void {
-    const hullMat = this.registerRole('boatHull', createMatteMaterial({ color: pal.boatHull, roughness: 0.42, metalness: 0.12 }));
-    const cabinMat = this.registerRole('islandTop', createMatteMaterial({ color: pal.islandTop, roughness: 0.6 }));
-    const glowMat = this.registerRole(
-      'accentGlow',
-      createMatteMaterial({ color: pal.accent, emissive: pal.accent, emissiveIntensity: 0.95, roughness: 0.25 }),
-    );
-
-    // Tapered sleek skiff hull
-    const hullShape = new THREE.Shape();
-    hullShape.moveTo(0, 0.42);
-    hullShape.quadraticCurveTo(0.22, 0.18, 0.19, -0.34);
-    hullShape.lineTo(-0.19, -0.34);
-    hullShape.quadraticCurveTo(-0.22, 0.18, 0, 0.42);
-    const hullGeo = new THREE.ExtrudeGeometry(hullShape, {
-      depth: 0.14,
-      bevelEnabled: true,
-      bevelThickness: 0.03,
-      bevelSize: 0.025,
-      bevelSegments: 2,
+    const terrain = createSculptedTerrain({
+      radius: 2.48,
+      seed: 3.8,
+      kind: 'harbor',
+      pal,
+      heightFn: (x, z, normR) => {
+        const base = Math.max(0, 1 - Math.pow(normR, 2.5));
+        const plateau = Math.min(0.42, base * 0.92);
+        const n = (sampleFbm(x * 1.2, z * 1.2, 5.1) - 0.5) * 0.1;
+        return -0.82 + base * 0.78 + plateau + n;
+      },
     });
-    hullGeo.rotateX(Math.PI / 2);
-    hullGeo.translate(0, 0.14, 0);
+    this.terrains.push(terrain);
+    rt.root.add(terrain.mesh);
 
-    const hull = new THREE.Mesh(hullGeo, hullMat);
-    hull.castShadow = true;
-    hull.receiveShadow = true;
-    hull.userData.isBoat = true;
+    const { hopTargets, beaconOrb } = buildStudioHarborLandmarks(rt.root, this.matReg, pal);
+    rt.hopTargets = hopTargets;
+    rt.beaconOrb = beaconOrb;
 
-    const cabin = new THREE.Mesh(createRoundedBox(0.24, 0.16, 0.26, 0.04, 2), cabinMat);
-    cabin.position.set(0, 0.22, -0.06);
-    cabin.castShadow = true;
-    cabin.userData.isBoat = true;
-
-    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, 0.34, 8), hullMat);
-    mast.position.set(0, 0.44, -0.06);
-    mast.userData.isBoat = true;
-
-    const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.048, 10, 8), glowMat);
-    beacon.position.set(0, 0.62, -0.06);
-    beacon.userData.isBoat = true;
-
-    this.boatGroup.add(hull, cabin, mast, beacon);
-    this.scene.add(this.boatGroup);
-  }
-
-  /** Subtle dashed nautical sea-lanes connecting the archipelago */
-  private buildRoutes(pal: StudioPalette): void {
-    for (const [fromId, toId] of ISLAND_ROUTES) {
-      const a = getIslandById(fromId);
-      const b = getIslandById(toId);
-      const p0 = new THREE.Vector3(a.pos[0], 0.035, a.pos[1]);
-      const p2 = new THREE.Vector3(b.pos[0], 0.035, b.pos[1]);
-      const mid = p0.clone().add(p2).multiplyScalar(0.5);
-      // Slight perpendicular nautical arc curve
-      const dir = p2.clone().sub(p0);
-      const perp = new THREE.Vector3(-dir.z, 0, dir.x).normalize();
-      mid.addScaledVector(perp, dir.length() * 0.1);
-
-      const curve = new THREE.QuadraticBezierCurve3(p0, mid, p2);
-      const pts = curve.getPoints(32);
-      const geo = new THREE.BufferGeometry().setFromPoints(pts);
-      const mat = new THREE.LineDashedMaterial({
-        color: pal.routeLine,
-        dashSize: 0.24,
-        gapSize: 0.22,
-        transparent: true,
-        opacity: 0.42,
-      });
-      const line = new THREE.Line(geo, mat);
-      line.computeLineDistances();
-      line.raycast = () => {};
-      this.scene.add(line);
-      this.routes.push({ from: fromId, to: toId, line, mat });
-    }
-  }
-
-  private updateRouteHighlights(): void {
-    const pal = getPalette(this.theme);
-    for (const r of this.routes) {
-      const active = this.selectedId !== null && (r.from === this.selectedId || r.to === this.selectedId);
-      r.mat.color.set(active ? pal.accent : pal.routeLine);
-      r.mat.opacity = active ? 0.85 : 0.36;
+    // A couple of coastal rocks framing the concrete deck edge
+    const rockMat = makeMaterial(this.matReg, 'concreteDark', { color: pal.islandBase, roughness: 0.74 });
+    for (const [bx, by, bz, br, seed] of [
+      [1.76, 0.22, -0.58, 0.34, 1.9],
+      [-1.82, 0.18, -0.45, 0.3, 4.3],
+      [1.45, 0.14, 1.15, 0.22, 6.8],
+    ]) {
+      const b = createSculptedBoulder(br, seed, rockMat, 0.6);
+      b.position.set(bx, by, bz);
+      rt.root.add(b);
     }
   }
 
@@ -1038,7 +916,7 @@ export class IslandWorld {
 
   public sailBoatToIsland(id: IslandId): void {
     const spec = getIslandById(id);
-    const dest = new THREE.Vector3(spec.pos[0] + spec.dockOffset[0], 0.04, spec.pos[1] + spec.dockOffset[1]);
+    const dest = new THREE.Vector3(spec.pos[0] + spec.dockOffset[0], 0.02, spec.pos[1] + spec.dockOffset[1]);
     if (this.boatPos.distanceTo(dest) < 0.25) return;
 
     this.boatStart.copy(this.boatPos);
@@ -1046,7 +924,7 @@ export class IslandWorld {
     const mid = this.boatStart.clone().add(this.boatTarget).multiplyScalar(0.5);
     const dir = this.boatTarget.clone().sub(this.boatStart);
     const perp = new THREE.Vector3(-dir.z, 0, dir.x).normalize();
-    mid.addScaledVector(perp, Math.min(2.2, dir.length() * 0.22));
+    mid.addScaledVector(perp, Math.min(2.4, dir.length() * 0.22));
     this.boatCtrl.copy(mid);
     this.boatProgress = 0;
   }
@@ -1060,6 +938,7 @@ export class IslandWorld {
     const pal = getPalette(theme);
 
     this.renderer.toneMappingExposure = pal.exposure;
+    this.scene.environmentIntensity = pal.isDark ? 0.62 : 0.88;
     this.scene.background = new THREE.Color(pal.fog);
     if (this.scene.fog instanceof THREE.Fog) {
       this.scene.fog.color.set(pal.fog);
@@ -1076,29 +955,34 @@ export class IslandWorld {
 
     this.oceanMat.uniforms.uDeep.value.set(pal.oceanDeep);
     this.oceanMat.uniforms.uShallow.value.set(pal.oceanShallow);
-    this.oceanMat.uniforms.uGrid.value.set(pal.oceanGrid);
+    this.oceanMat.uniforms.uSkyTop.value.set(pal.skyTop);
+    this.oceanMat.uniforms.uSkyHorizon.value.set(pal.skyHorizon);
     this.oceanMat.uniforms.uFoam.value.set(pal.oceanFoam);
     this.oceanMat.uniforms.uAccent.value.set(pal.accent);
     this.oceanMat.uniforms.uFog.value.set(pal.fog);
     this.oceanMat.uniforms.uIsDark.value = pal.isDark ? 1.0 : 0.0;
 
-    for (const m of this.matRoles.islandBase) m.color.set(pal.islandBase);
-    for (const m of this.matRoles.islandMid) m.color.set(pal.islandMid);
-    for (const m of this.matRoles.islandTop) m.color.set(pal.islandTop);
-    for (const m of this.matRoles.sandTone) m.color.set(pal.sandTone);
-    for (const m of this.matRoles.rockDark) m.color.set(pal.rockDark);
-    for (const m of this.matRoles.foliageDark) m.color.set(pal.foliageDark);
-    for (const m of this.matRoles.foliageMid) m.color.set(pal.foliageMid);
-    for (const m of this.matRoles.woodDeck) m.color.set(pal.woodDeck);
-    for (const m of this.matRoles.boatHull) m.color.set(pal.boatHull);
-    for (const m of this.matRoles.letterPrimary) m.color.set(pal.letterPrimary);
-    for (const m of this.matRoles.letterAccent) m.color.set(pal.letterAccent);
-    for (const m of this.matRoles.accentGlow) {
+    for (const t of this.terrains) t.recolor(pal);
+    for (const m of this.matReg.concreteLight) m.color.set(pal.islandTop);
+    for (const m of this.matReg.concreteMid) m.color.set(pal.islandMid);
+    for (const m of this.matReg.concreteDark) m.color.set(pal.islandBase);
+    for (const m of this.matReg.rockDark) m.color.set(pal.rockDark);
+    for (const m of this.matReg.metalDark) m.color.set(pal.rockDark);
+    for (const m of this.matReg.woodPlank) m.color.set(pal.woodDeck);
+    for (const m of this.matReg.foliageDark) m.color.set(pal.foliageDark);
+    for (const m of this.matReg.foliageMid) m.color.set(pal.foliageMid);
+    for (const m of this.matReg.boatHull) m.color.set(pal.boatHull);
+    for (const m of this.matReg.letterPrimary) m.color.set(pal.letterPrimary);
+    for (const m of this.matReg.letterAccent) m.color.set(pal.letterAccent);
+    for (const m of this.matReg.accentGlow) {
       m.color.set(pal.accent);
       m.emissive.set(pal.accent);
     }
-
-    this.updateRouteHighlights();
+    for (const m of this.matReg.warmGlass) {
+      m.color.set(pal.accent);
+      m.emissive.set(pal.accent);
+    }
+    for (const m of this.accentBasicMats) m.color.set(pal.accent);
   }
 
   public setInteractionLocked(locked: boolean): void {
@@ -1108,18 +992,13 @@ export class IslandWorld {
 
   public goToOverview(immediate = false): void {
     this.selectedId = null;
-    this.updateRouteHighlights();
 
     const aspect = this.camera.aspect;
-    const scale = aspect < 0.75 ? 1.48 : aspect < 1.05 ? 1.24 : 1.0;
+    const scale = aspect < 0.75 ? 1.54 : aspect < 1.05 ? 1.28 : 1.04;
     const camX = 1.6 * scale;
-    const camY = 12.6 * scale;
-    const camZ = 16.4 * scale;
-    const lookX = 0.0;
-    const lookY = 0.1;
-    const lookZ = -0.8;
-
-    void this.controls.setLookAt(camX, camY, camZ, lookX, lookY, lookZ, !immediate);
+    const camY = 13.4 * scale;
+    const camZ = 17.6 * scale;
+    void this.controls.setLookAt(camX, camY, camZ, 0.0, 0.15, -0.7, !immediate);
   }
 
   public focusIsland(id: IslandId, playSound = true): void {
@@ -1128,7 +1007,6 @@ export class IslandWorld {
 
     const idx = ISLANDS.findIndex((i) => i.id === id);
     this.selectedId = id;
-    this.updateRouteHighlights();
     this.bounceIsland(rt, 1.0);
     this.triggerIslandToy(id, false);
     this.sailBoatToIsland(id);
@@ -1142,17 +1020,16 @@ export class IslandWorld {
     const isNarrow = aspect < 0.9;
     const distScale = isNarrow ? 1.28 : 1.0;
 
-    // Offset look target slightly so the 3D island frames cleanly beside the desktop dossier or above the mobile sheet!
-    const sideShift = isNarrow ? 0 : 1.15;
-    const zShift = isNarrow ? 0.65 : 0;
+    const sideShift = isNarrow ? 0 : 0.95;
+    const zShift = isNarrow ? 0.55 : 0;
 
     const lookX = spec.pos[0] + spec.lookOffset[0] + sideShift;
     const lookY = spec.lookOffset[1];
     const lookZ = spec.pos[1] + spec.lookOffset[2] + zShift;
 
-    const camX = spec.pos[0] + spec.cameraOffset[0] * distScale + sideShift * 0.65;
+    const camX = spec.pos[0] + spec.cameraOffset[0] * distScale + sideShift * 0.62;
     const camY = spec.cameraOffset[1] * distScale;
-    const camZ = spec.pos[1] + spec.cameraOffset[2] * distScale + zShift * 0.65;
+    const camZ = spec.pos[1] + spec.cameraOffset[2] * distScale + zShift * 0.62;
 
     void this.controls.setLookAt(camX, camY, camZ, lookX, lookY, lookZ, true);
   }
@@ -1164,59 +1041,50 @@ export class IslandWorld {
     this.bounceIsland(rt, 0.85);
 
     if (id === 'shore-sweeper') {
-      // Launch live sonar sweep ring across the cove beach!
       rt.sonarActive = true;
       rt.sonarRadius = 0.12;
       if (rt.buriedNodes) {
-        for (const n of rt.buriedNodes) {
-          n.triggered = false;
-        }
+        for (const n of rt.buriedNodes) n.triggered = false;
       }
       if (withSound) soundEngine.sonarPulse(1.0);
-      this.callbacks.onToast('Sonar sweep across Shore Sweeper cove.', true);
     } else if (id === 'untitled-02') {
       rt.beaconPulse = 1.0;
       if (rt.hopTargets) {
         rt.hopTargets.forEach((h, i) => {
           h.delay = i * 0.045;
-          h.vel = 3.2;
+          h.vel = 3.0;
         });
       }
-      if (withSound) soundEngine.sonarPulse(1.28);
-      this.callbacks.onToast('Summit beacon pulsed.', true);
+      if (withSound) soundEngine.sonarPulse(1.16);
     } else if (id === 'pocket-lab') {
       if (rt.hopTargets) {
         rt.hopTargets.forEach((h, i) => {
           h.delay = i * 0.06;
-          h.vel = 4.2;
+          h.vel = 4.0;
         });
       }
       if (rt.buoys) {
         rt.buoys.forEach((b) => {
-          b.vel = -2.8;
+          b.vel = -2.6;
           this.addRipple(rt.spec.pos[0] + b.basePos.x, rt.spec.pos[1] + b.basePos.z, 0.9);
         });
       }
-      if (withSound) soundEngine.waterPlop(1.22);
-      this.callbacks.onToast('Pocket Lab harbor buoys bounced.', true);
+      if (withSound) soundEngine.keyCascade(3);
     } else if (id === 'vdv-studio') {
       if (rt.hopTargets) {
         rt.hopTargets.forEach((h, i) => {
           h.delay = i * 0.075;
-          h.vel = 4.8;
+          h.vel = 4.6;
         });
       }
-      if (withSound) {
-        soundEngine.clack(0.75, 'ceramic');
-      }
-      this.callbacks.onToast('VDV Outpost monolith pinged.', true);
+      if (withSound) soundEngine.keyCascade(3);
     }
   }
 
   private bounceIsland(rt: IslandRuntime, power = 1.0): void {
-    rt.bobVel -= 2.35 * power;
-    rt.tiltVelX += (Math.random() - 0.5) * 0.32 * power;
-    rt.tiltVelZ += (Math.random() - 0.5) * 0.32 * power;
+    rt.bobVel -= 2.2 * power;
+    rt.tiltVelX += (Math.random() - 0.5) * 0.28 * power;
+    rt.tiltVelZ += (Math.random() - 0.5) * 0.28 * power;
     this.addRipple(rt.spec.pos[0], rt.spec.pos[1], 1.15 * power);
   }
 
@@ -1243,7 +1111,6 @@ export class IslandWorld {
       const ndc = this.clientToNdc(e.clientX, e.clientY);
       this.raycaster.setFromCamera(ndc, this.camera);
 
-      // Check boat hover
       const boatHits = this.raycaster.intersectObject(this.boatGroup, true);
       if (boatHits.length > 0) {
         this.hoveredId = null;
@@ -1254,9 +1121,7 @@ export class IslandWorld {
       const islandHit = this.raycastIslands();
       if (islandHit !== this.hoveredId) {
         this.hoveredId = islandHit;
-        if (islandHit) {
-          soundEngine.tick(1.18);
-        }
+        if (islandHit) soundEngine.tick(1.0);
       }
       dom.style.cursor = islandHit ? 'pointer' : 'grab';
     });
@@ -1304,21 +1169,17 @@ export class IslandWorld {
     const ndc = this.clientToNdc(clientX, clientY);
     this.raycaster.setFromCamera(ndc, this.camera);
 
-    // 1. Tap the sailing VDV skiff for a playful chime & hop!
     const boatHits = this.raycaster.intersectObject(this.boatGroup, true);
     if (boatHits.length > 0) {
       this.boatHopVel = 3.8;
       this.addRipple(this.boatPos.x, this.boatPos.z, 1.0);
       soundEngine.boatChime();
-      this.callbacks.onToast('VDV Skiff — ready to sail.', false);
       return;
     }
 
-    // 2. Tap an island
     const islandId = this.raycastIslands();
     if (islandId) {
       if (this.selectedId === islandId) {
-        // Already focused on this island → trigger its tactile toy directly!
         this.triggerIslandToy(islandId, true);
       } else {
         this.focusIsland(islandId, true);
@@ -1327,13 +1188,16 @@ export class IslandWorld {
       return;
     }
 
-    // 3. Tap open ocean → spawn tactile water ripple + water plop!
     const oceanHits = this.raycaster.intersectObject(this.oceanMesh, false);
     if (oceanHits.length > 0) {
       const pt = oceanHits[0].point;
-      if (pt.length() < 26) {
+      if (pt.length() < 28) {
         this.addRipple(pt.x, pt.z, 1.0);
-        soundEngine.waterPlop(0.92 + Math.random() * 0.22);
+        soundEngine.waterPlop(0.94 + Math.random() * 0.16);
+        if (this.selectedId !== null) {
+          this.goToOverview(false);
+          this.callbacks.onSelectIsland(null);
+        }
       }
     }
   }
@@ -1352,19 +1216,16 @@ export class IslandWorld {
     const t = this.elapsed;
 
     this.islands.forEach((rt) => {
-      // Spring ocean buoyancy physics
       const isHovered = this.hoveredId === rt.spec.id;
       const isSelected = this.selectedId === rt.spec.id;
       rt.hoverAmount = THREE.MathUtils.lerp(rt.hoverAmount, isHovered ? 1 : 0, 1 - Math.exp(-12 * dt));
 
-      const restY = Math.sin(t * 1.15 + rt.phase) * 0.045 + rt.hoverAmount * 0.09 + (isSelected ? 0.04 : 0);
-      const springK = 26;
-      const damping = 5.4;
-      rt.bobVel += ((restY - rt.bobY) * springK - rt.bobVel * damping) * dt;
+      const restY = Math.sin(t * 1.05 + rt.phase) * 0.038 + rt.hoverAmount * 0.08 + (isSelected ? 0.035 : 0);
+      rt.bobVel += ((restY - rt.bobY) * 26 - rt.bobVel * 5.6) * dt;
       rt.bobY += rt.bobVel * dt;
 
-      const restTiltX = Math.sin(t * 0.85 + rt.phase) * 0.012;
-      const restTiltZ = Math.cos(t * 0.72 + rt.phase) * 0.012;
+      const restTiltX = Math.sin(t * 0.8 + rt.phase) * 0.01;
+      const restTiltZ = Math.cos(t * 0.7 + rt.phase) * 0.01;
       rt.tiltVelX += ((restTiltX - rt.tiltX) * 22 - rt.tiltVelX * 4.8) * dt;
       rt.tiltVelZ += ((restTiltZ - rt.tiltZ) * 22 - rt.tiltVelZ * 4.8) * dt;
       rt.tiltX += rt.tiltVelX * dt;
@@ -1374,33 +1235,32 @@ export class IslandWorld {
       rt.root.rotation.x = rt.tiltX;
       rt.root.rotation.z = rt.tiltZ;
 
-      // Lighthouse slowly sweeping beam
       if (rt.lighthouseBeam) {
-        rt.lighthouseBeam.rotation.y = t * 0.55;
+        rt.lighthouseBeam.rotation.y = t * 0.52;
       }
 
-      // Beacon orb calm pulse
+      if (rt.radarDish) {
+        rt.radarDish.rotation.y = t * 0.75;
+      }
+
       if (rt.beaconOrb) {
-        const pulse = 0.65 + 0.35 * Math.sin(t * 2.6 + rt.phase);
-        const mat = rt.beaconOrb.material as THREE.MeshStandardMaterial;
-        mat.emissiveIntensity = 0.6 + pulse * 0.7;
+        const pulse = 0.65 + 0.35 * Math.sin(t * 2.4 + rt.phase);
+        (rt.beaconOrb.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.7 + pulse * 0.8;
       }
 
-      // Summit expanding beacon ring
       if (rt.beaconRing && rt.beaconPulse > 0.001) {
         rt.beaconPulse = Math.max(0, rt.beaconPulse - dt * 0.9);
         const p = 1 - rt.beaconPulse;
         rt.beaconRing.scale.setScalar(1 + p * 8.5);
-        (rt.beaconRing.material as THREE.MeshBasicMaterial).opacity = rt.beaconPulse * 0.85;
+        (rt.beaconRing.material as THREE.MeshBasicMaterial).opacity = rt.beaconPulse * 0.82;
       }
 
-      // Shore Sweeper live beach sonar sweep & hidden signal nodes!
       if (rt.sonarRing && rt.sonarActive) {
-        rt.sonarRadius += dt * 2.35;
+        rt.sonarRadius += dt * 2.3;
         const maxR = 2.05;
         const progress = Math.min(1, rt.sonarRadius / maxR);
         rt.sonarRing.scale.setScalar(Math.max(0.05, rt.sonarRadius));
-        (rt.sonarRing.material as THREE.MeshBasicMaterial).opacity = (1 - progress) * 0.9;
+        (rt.sonarRing.material as THREE.MeshBasicMaterial).opacity = (1 - progress) * 0.88;
 
         if (rt.buriedNodes) {
           rt.buriedNodes.forEach((node, idx) => {
@@ -1427,13 +1287,13 @@ export class IslandWorld {
             const easedPop = 1 - Math.pow(1 - Math.min(1, pop), 3);
 
             node.tokenMesh.visible = true;
-            node.tokenMesh.position.y = 0.48 + easedPop * 0.34 + Math.sin(t * 5.2 + node.distFromOrigin) * 0.04;
-            node.tokenMesh.rotation.y += dt * 3.2;
+            node.tokenMesh.position.y = node.localPos.y + 0.16 + easedPop * 0.34 + Math.sin(t * 5.0 + node.distFromOrigin) * 0.04;
+            node.tokenMesh.rotation.y += dt * 3.4;
             node.tokenMesh.scale.setScalar(Math.max(0.01, fade * easedPop));
 
             const rMat = node.ringMesh.material as THREE.MeshBasicMaterial;
-            rMat.opacity = fade * 0.85;
-            node.ringMesh.scale.setScalar(1 + (1 - fade) * 0.6 + Math.sin(t * 6.0) * 0.08);
+            rMat.opacity = fade * 0.82;
+            node.ringMesh.scale.setScalar(1 + (1 - fade) * 0.55 + Math.sin(t * 6.0) * 0.06);
           } else {
             node.tokenMesh.visible = false;
             (node.ringMesh.material as THREE.MeshBasicMaterial).opacity = 0;
@@ -1441,7 +1301,6 @@ export class IslandWorld {
         }
       }
 
-      // Cascading hop targets (VDV letters, Pocket Lab blocks, Mesa pines)
       if (rt.hopTargets) {
         for (const h of rt.hopTargets) {
           if (h.delay > 0) {
@@ -1453,22 +1312,21 @@ export class IslandWorld {
             h.y += h.vel * dt;
             if (h.y <= 0) {
               h.y = 0;
-              h.vel = Math.abs(h.vel) > 1.2 ? -h.vel * 0.28 : 0;
+              h.vel = Math.abs(h.vel) > 1.2 ? -h.vel * 0.26 : 0;
             }
             h.mesh.position.y = h.baseY + h.y;
           }
         }
       }
 
-      // Floating buoys
       if (rt.buoys) {
         for (const b of rt.buoys) {
-          const rest = Math.sin(t * 2.1 + b.phase) * 0.04;
+          const rest = Math.sin(t * 2.0 + b.phase) * 0.035;
           b.vel += ((rest - b.y) * 24 - b.vel * 4.5) * dt;
           b.y += b.vel * dt;
           b.mesh.position.y = b.basePos.y + b.y;
-          b.mesh.rotation.z = Math.sin(t * 1.6 + b.phase) * 0.1;
-          b.mesh.rotation.x = Math.cos(t * 1.4 + b.phase) * 0.08;
+          b.mesh.rotation.z = Math.sin(t * 1.6 + b.phase) * 0.09;
+          b.mesh.rotation.x = Math.cos(t * 1.4 + b.phase) * 0.07;
         }
       }
     });
@@ -1479,9 +1337,8 @@ export class IslandWorld {
 
     if (this.boatProgress < 1) {
       const dist = Math.max(1.5, this.boatStart.distanceTo(this.boatTarget));
-      const speed = 2.8 / dist;
+      const speed = 2.9 / dist;
       this.boatProgress = Math.min(1, this.boatProgress + dt * speed);
-      // Smooth cubic ease-in-out
       const s =
         this.boatProgress < 0.5
           ? 4 * this.boatProgress * this.boatProgress * this.boatProgress
@@ -1501,15 +1358,14 @@ export class IslandWorld {
         this.boatYaw += diff * (1 - Math.exp(-8 * dt));
       }
 
-      this.boatPos.set(nx, 0.04, nz);
+      this.boatPos.set(nx, 0.02, nz);
       this.boatWakeAccum += dt;
-      if (this.boatWakeAccum > 0.34) {
+      if (this.boatWakeAccum > 0.36) {
         this.boatWakeAccum = 0;
-        this.addRipple(nx, nz, 0.42);
+        this.addRipple(nx, nz, 0.38);
       }
     }
 
-    // Boat hop physics
     if (Math.abs(this.boatHopY) > 0.001 || Math.abs(this.boatHopVel) > 0.01) {
       this.boatHopVel -= 18 * dt;
       this.boatHopY += this.boatHopVel * dt;
@@ -1519,11 +1375,11 @@ export class IslandWorld {
       }
     }
 
-    const bob = Math.sin(t * 2.2) * 0.035;
-    this.boatGroup.position.set(this.boatPos.x, 0.03 + bob + this.boatHopY, this.boatPos.z);
+    const bob = Math.sin(t * 2.1) * 0.03;
+    this.boatGroup.position.set(this.boatPos.x, 0.01 + bob + this.boatHopY, this.boatPos.z);
     this.boatGroup.rotation.y = this.boatYaw;
-    this.boatGroup.rotation.z = Math.sin(t * 1.9) * 0.06;
-    this.boatGroup.rotation.x = Math.cos(t * 1.5) * 0.04 - (this.boatProgress < 1 ? 0.08 : 0);
+    this.boatGroup.rotation.z = Math.sin(t * 1.8) * 0.055;
+    this.boatGroup.rotation.x = Math.cos(t * 1.4) * 0.035 - (this.boatProgress < 1 ? 0.075 : 0);
   }
 
   private emitProjectedPins(): void {
@@ -1545,7 +1401,7 @@ export class IslandWorld {
         id: spec.id,
         x: sx,
         y: sy,
-        visible: inFront && sx > -80 && sx < w + 80 && sy > 52 && sy < h - 68,
+        visible: inFront && sx > -60 && sx < w + 60 && sy > 50 && sy < h - 40,
       });
     }
 
@@ -1571,6 +1427,7 @@ export class IslandWorld {
   public dispose(): void {
     window.cancelAnimationFrame(this.rafId);
     this.controls.dispose();
+    this.envRT.dispose();
     this.renderer.dispose();
   }
 }

@@ -36,7 +36,4 @@ world = new IslandWorld(canvasRoot, {
   onPinPositions: (pins) => {
     ui.updatePinPositions(pins);
   },
-  onToast: (msg, accent) => {
-    ui.showToast(msg, accent);
-  },
 });

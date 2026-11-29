@@ -8,10 +8,10 @@ body[data-theme='concrete'] {
   --surface: #ecefed;
   --surface-2: #dfe3e0;
   --ink: #111312;
-  --ink-muted: #4e5751;
-  --border: rgba(17, 19, 18, 0.14);
-  --border-strong: rgba(17, 19, 18, 0.28);
-  --lip: #adb4af;
+  --ink-muted: #525c56;
+  --border: rgba(17, 19, 18, 0.13);
+  --border-strong: rgba(17, 19, 18, 0.24);
+  --lip: #b4bbb6;
 
   --accent: #1fd458;
   --accent-hover: #33e46b;
@@ -29,8 +29,8 @@ body[data-theme='carbon'] {
   --ink: #eef2ef;
   --ink-muted: #8d9891;
   --border: rgba(238, 242, 239, 0.12);
-  --border-strong: rgba(238, 242, 239, 0.24);
-  --lip: #060807;
+  --border-strong: rgba(238, 242, 239, 0.22);
+  --lip: #070908;
 
   --accent: #23de60;
   --accent-hover: #3be874;
@@ -86,9 +86,7 @@ body {
   pointer-events: none;
 }
 
-button,
-input,
-textarea {
+button {
   font-family: inherit;
   color: inherit;
 }
@@ -103,21 +101,21 @@ textarea {
   align-items: center;
   justify-content: center;
   gap: 7px;
-  padding: 9px 14px;
+  padding: 9px 13px;
   border-radius: 7px;
   border: 1px solid var(--border-strong);
   background: var(--surface);
   color: var(--ink);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   cursor: pointer;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
-  box-shadow: 0 3px 0 var(--lip), inset 0 1px 0 rgba(255, 255, 255, 0.28);
-  transition: transform 80ms ease, box-shadow 80ms ease, background 130ms ease, border-color 130ms ease;
+  box-shadow: 0 2.5px 0 var(--lip), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  transition: transform 70ms ease, box-shadow 70ms ease, background 120ms ease, border-color 120ms ease;
 }
 
 .tactile-btn:hover {
@@ -126,19 +124,25 @@ textarea {
 
 .tactile-btn:active {
   transform: translateY(2px);
-  box-shadow: 0 1px 0 var(--lip);
+  box-shadow: 0 0.5px 0 var(--lip);
 }
 
 .tactile-btn.compact {
-  padding: 7px 11px;
-  font-size: 10.5px;
+  padding: 6px 10px;
+  font-size: 10px;
+}
+
+.tactile-btn.icon-btn {
+  padding: 9px 12px;
+  font-size: 14px;
+  line-height: 1;
 }
 
 .tactile-btn.primary {
   background: var(--accent);
   color: var(--accent-ink);
   border-color: var(--accent-border);
-  box-shadow: 0 3px 0 var(--accent-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  box-shadow: 0 2.5px 0 var(--accent-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.25);
 }
 
 .tactile-btn.primary:hover {
@@ -146,16 +150,16 @@ textarea {
 }
 
 .tactile-btn.primary:active {
-  box-shadow: 0 1px 0 var(--accent-shadow);
+  box-shadow: 0 0.5px 0 var(--accent-shadow);
 }
 
-.tactile-btn.full-btn {
-  width: 100%;
+.flex-1 {
+  flex: 1 1 auto;
 }
 
 .led {
-  width: 7px;
-  height: 7px;
+  width: 6.5px;
+  height: 6.5px;
   border-radius: 999px;
   background: var(--border-strong);
   flex-shrink: 0;
@@ -168,15 +172,15 @@ textarea {
 }
 
 .accent-dot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 999px;
   border: 1px solid var(--border-strong);
   flex-shrink: 0;
 }
 
 /* =========================================
-   MINIMAL TOP HEADER
+   ULTRA-MINIMAL TOP BAR
    ========================================= */
 .arch-header {
   position: fixed;
@@ -195,97 +199,50 @@ textarea {
   pointer-events: auto;
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 13px;
-  border-radius: 8px;
+  gap: 8px;
+  padding: 7px 12px;
+  border-radius: 7px;
   background: var(--surface);
   border: 1px solid var(--border-strong);
-  box-shadow: 0 3px 0 var(--lip);
+  box-shadow: 0 2.5px 0 var(--lip);
   cursor: pointer;
   touch-action: manipulation;
-  transition: transform 80ms ease, box-shadow 80ms ease;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 70ms ease, box-shadow 70ms ease, border-color 120ms ease;
+}
+
+.brand-pill:hover {
+  border-color: var(--ink);
 }
 
 .brand-pill:active {
   transform: translateY(2px);
-  box-shadow: 0 1px 0 var(--lip);
+  box-shadow: 0 0.5px 0 var(--lip);
+}
+
+.brand-pill.has-back .brand-mark-text::before {
+  content: '← ';
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--ink-muted);
 }
 
 .brand-mark-text {
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: 16px;
-  letter-spacing: -0.04em;
+  font-size: 14.5px;
+  letter-spacing: -0.03em;
   line-height: 1;
-}
-
-.brand-divider {
-  width: 1px;
-  height: 13px;
-  background: var(--border-strong);
-}
-
-.brand-sub {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 600;
-  color: var(--ink-muted);
-  letter-spacing: 0.08em;
 }
 
 .header-controls {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
 }
 
 /* =========================================
-   SUBTLE ARCHIPELAGO INTRO (OVERVIEW ONLY)
-   ========================================= */
-.arch-intro {
-  position: fixed;
-  top: 74px;
-  left: 16px;
-  max-width: 310px;
-  z-index: 15;
-  pointer-events: none;
-  transition: opacity 220ms ease, transform 220ms ease;
-}
-
-.arch-intro.is-hidden {
-  opacity: 0;
-  transform: translateY(-8px);
-}
-
-.intro-kicker {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.09em;
-  color: var(--ink-muted);
-  margin-bottom: 6px;
-}
-
-.intro-title {
-  margin: 0 0 6px;
-  font-size: clamp(20px, 2.2vw, 26px);
-  line-height: 1.06;
-  letter-spacing: -0.035em;
-  font-weight: 700;
-}
-
-.intro-copy {
-  margin: 0;
-  font-size: 12.5px;
-  line-height: 1.45;
-  color: var(--ink-muted);
-}
-
-/* =========================================
-   3D PROJECTED ISLAND PIN MARKERS
+   MINIMAL 3D ISLAND MICRO-PINS
    ========================================= */
 .pin-layer {
   position: fixed;
@@ -303,178 +260,84 @@ textarea {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 10px;
-  border-radius: 6px;
+  padding: 4.5px 9px;
+  border-radius: 999px;
   background: var(--surface);
   color: var(--ink);
   border: 1px solid var(--border-strong);
-  box-shadow: 0 3px 0 var(--lip), 0 8px 18px rgba(0, 0, 0, 0.14);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
   font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
   white-space: nowrap;
   cursor: pointer;
   touch-action: manipulation;
   will-change: transform, opacity;
-  transition: opacity 180ms ease, border-color 140ms ease, background 140ms ease;
+  transition: opacity 180ms ease, border-color 140ms ease, background 140ms ease, color 140ms ease;
 }
 
-.island-pin::after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  bottom: -7px;
-  transform: translateX(-50%);
-  width: 2px;
-  height: 7px;
-  background: var(--border-strong);
-}
-
-.island-pin:hover,
-.island-pin.is-selected {
+.island-pin:hover {
   border-color: var(--accent);
 }
 
 .island-pin.is-selected {
   background: var(--ink);
   color: var(--surface);
-}
-
-.pin-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 999px;
-  background: var(--accent);
-  box-shadow: 0 0 7px var(--accent-glow);
-}
-
-.pin-code {
-  opacity: 0.55;
-}
-
-/* =========================================
-   BOTTOM COMPASS NAVIGATION DOCK
-   ========================================= */
-.compass-dock {
-  position: fixed;
-  left: 50%;
-  bottom: 16px;
-  transform: translateX(-50%);
-  z-index: 26;
-  pointer-events: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 5px;
-  border-radius: 10px;
-  background: var(--surface);
-  border: 1px solid var(--border-strong);
-  box-shadow: 0 4px 0 var(--lip), 0 12px 28px rgba(0, 0, 0, 0.16);
-  max-width: calc(100vw - 24px);
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.compass-dock::-webkit-scrollbar {
-  display: none;
-}
-
-.compass-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 7px 11px;
-  border-radius: 6px;
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--ink-muted);
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  white-space: nowrap;
-  cursor: pointer;
-  touch-action: manipulation;
-  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
-}
-
-.compass-btn:hover {
-  color: var(--ink);
-  background: var(--surface-2);
-}
-
-.compass-btn.active {
-  background: var(--ink);
-  color: var(--surface);
   border-color: var(--ink);
 }
 
+.pin-dot {
+  width: 5.5px;
+  height: 5.5px;
+  border-radius: 999px;
+  background: var(--accent);
+  box-shadow: 0 0 6px var(--accent-glow);
+}
+
 /* =========================================
-   ISLAND DOSSIER PANEL (WITH ATROPOS 3D CARD)
+   COMPACT FLOATING DOSSIER CARD (ATROPOS)
    ========================================= */
 .dossier-panel {
   position: fixed;
-  top: 70px;
-  right: 16px;
-  bottom: 78px;
-  width: min(390px, calc(100vw - 32px));
+  right: 20px;
+  bottom: 20px;
+  width: min(332px, calc(100vw - 32px));
   z-index: 24;
   pointer-events: none;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  transform: translateX(calc(100% + 28px));
+  transform: translateY(18px) scale(0.98);
   opacity: 0;
-  transition: transform 300ms cubic-bezier(0.16, 1, 0.3, 1), opacity 220ms ease;
+  transition: transform 280ms cubic-bezier(0.16, 1, 0.3, 1), opacity 200ms ease;
 }
 
 .dossier-panel.open {
-  transform: translateX(0);
+  transform: translateY(0) scale(1);
   opacity: 1;
 }
 
 .dossier-inner {
   pointer-events: auto;
-  max-height: 100%;
-  overflow-y: auto;
-  padding: 16px;
-  border-radius: 13px;
+  padding: 13px;
+  border-radius: 12px;
   background: var(--surface);
-  border: 1.5px solid var(--border-strong);
-  box-shadow: 0 5px 0 var(--lip), 0 22px 48px rgba(0, 0, 0, 0.22);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 4px 0 var(--lip), 0 20px 44px rgba(0, 0, 0, 0.22);
   user-select: text;
-}
-
-.dossier-topbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-
-.dossier-coords {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.07em;
-  color: var(--ink-muted);
 }
 
 /* Atropos 3D Parallax Stamp Card */
 .island-atropos {
   width: 100%;
-  margin-bottom: 14px;
+  margin-bottom: 11px;
 }
 
 .stamp-card {
   position: relative;
   width: 100%;
-  aspect-ratio: 16 / 7.4;
-  border-radius: 10px;
+  aspect-ratio: 16 / 7.2;
+  border-radius: 8px;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   background: #141917;
 }
 
@@ -490,212 +353,91 @@ textarea {
   position: relative;
   z-index: 2;
   height: 100%;
-  padding: 13px 14px;
+  padding: 12px 13px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   color: #eef2ef;
-  background: linear-gradient(90deg, rgba(14, 18, 16, 0.84) 0%, rgba(14, 18, 16, 0.35) 62%, rgba(14, 18, 16, 0.1) 100%);
-}
-
-.stamp-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-}
-
-.stamp-chip {
-  padding: 3px 7px;
-  border-radius: 4px;
-  background: rgba(238, 242, 239, 0.12);
-  border: 1px solid rgba(238, 242, 239, 0.22);
+  background: linear-gradient(90deg, rgba(13, 17, 15, 0.84) 0%, rgba(13, 17, 15, 0.28) 65%, rgba(13, 17, 15, 0.05) 100%);
 }
 
 .stamp-status {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  color: #d6e2da;
-}
-
-.stamp-code {
+  gap: 6px;
   font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.08em;
-  color: var(--accent);
-  margin-bottom: 3px;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  color: #d6e2da;
 }
 
 .stamp-title {
   margin: 0;
-  font-size: 24px;
+  font-size: 22px;
   font-weight: 700;
   line-height: 1;
   letter-spacing: -0.03em;
 }
 
-.dossier-tagline {
-  margin: 0 0 7px;
-  font-size: 14.5px;
+.dossier-meta {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
   font-weight: 600;
-  line-height: 1.38;
-  letter-spacing: -0.015em;
+  letter-spacing: 0.08em;
+  color: var(--ink-muted);
+  margin-bottom: 5px;
 }
 
 .dossier-summary {
-  margin: 0 0 14px;
-  font-size: 12.8px;
-  line-height: 1.52;
-  color: var(--ink-muted);
+  margin: 0 0 12px;
+  font-size: 13px;
+  line-height: 1.48;
+  color: var(--ink);
 }
 
-.spec-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  margin-bottom: 12px;
-}
-
-.spec-box {
-  padding: 9px 10px;
-  border-radius: 8px;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-}
-
-.spec-lbl {
-  font-family: var(--font-mono);
-  font-size: 9px;
-  font-weight: 600;
-  letter-spacing: 0.07em;
-  color: var(--ink-muted);
-  margin-bottom: 3px;
-}
-
-.spec-val {
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.tag-row {
+.dossier-actions {
   display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  margin-bottom: 14px;
+  align-items: center;
+  gap: 7px;
 }
 
-.tag-pill {
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  padding: 3px 7px;
-  border-radius: 4px;
-  border: 1px solid var(--border-strong);
-  background: var(--surface-2);
-  color: var(--ink-muted);
-}
-
-.dossier-action-row {
-  margin-bottom: 7px;
-}
-
-.dossier-hint {
+.studio-email-line {
+  margin-top: 8px;
   font-family: var(--font-mono);
   font-size: 10px;
   color: var(--ink-muted);
-  line-height: 1.4;
-}
-
-/* Studio Outpost Inline Contact */
-.studio-contact-box {
-  margin-top: 14px;
-  padding-top: 13px;
-  border-top: 1px solid var(--border);
-}
-
-.mini-contact-form {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.tactile-input,
-.tactile-textarea {
-  width: 100%;
-  padding: 8px 10px;
-  border-radius: 7px;
-  border: 1px solid var(--border-strong);
-  background: var(--surface-2);
-  color: var(--ink);
-  font-size: 12.5px;
-  outline: none;
-}
-
-.tactile-input:focus,
-.tactile-textarea:focus {
-  border-color: var(--accent);
-}
-
-.tactile-textarea {
-  min-height: 62px;
-  resize: vertical;
-}
-
-.contact-btn-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.sent-box {
-  padding: 10px 12px;
-  border-radius: 8px;
-  background: var(--surface-2);
-  border: 1px solid var(--accent);
-  font-size: 12.5px;
-  line-height: 1.45;
+  text-align: center;
+  letter-spacing: 0.03em;
 }
 
 /* =========================================
-   TOAST NOTIFICATIONS
+   TOAST NOTIFICATION (CLIPBOARD ONLY)
    ========================================= */
 .toast-rail {
   position: fixed;
-  top: 68px;
+  top: 62px;
   left: 50%;
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
   z-index: 35;
   pointer-events: none;
 }
 
 .vdv-toast {
-  padding: 7px 13px;
+  padding: 6px 12px;
   border-radius: 7px;
   background: var(--ink);
   color: var(--surface);
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 600;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
-  animation: toastIn 200ms cubic-bezier(0.2, 0.9, 0.2, 1) forwards;
+  animation: toastIn 190ms cubic-bezier(0.2, 0.9, 0.2, 1) forwards;
   white-space: nowrap;
-  max-width: 90vw;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .vdv-toast.accent {
@@ -706,7 +448,7 @@ textarea {
 @keyframes toastIn {
   from {
     opacity: 0;
-    transform: translateY(-8px) scale(0.96);
+    transform: translateY(-6px) scale(0.97);
   }
   to {
     opacity: 1;
@@ -717,30 +459,19 @@ textarea {
 /* =========================================
    MOBILE & PORTRAIT RESPONSIVE POLISH
    ========================================= */
-@media (max-width: 820px) {
-  .brand-sub,
-  .brand-divider {
-    display: none;
-  }
-
-  .arch-intro {
-    top: 66px;
-    max-width: 240px;
-  }
-
-  .intro-copy {
-    display: none;
+@media (max-width: 720px) {
+  .arch-header {
+    top: 12px;
+    left: 12px;
+    right: 12px;
   }
 
   .dossier-panel {
-    top: auto;
-    left: 10px;
-    right: 10px;
-    bottom: 68px;
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
     width: auto;
-    max-height: 52vh;
-    justify-content: flex-end;
-    transform: translateY(calc(100% + 24px));
+    transform: translateY(calc(100% + 20px));
   }
 
   .dossier-panel.open {
@@ -748,7 +479,7 @@ textarea {
   }
 
   .dossier-inner {
-    padding: 13px;
+    padding: 12px;
   }
 
   .stamp-card {
@@ -756,17 +487,6 @@ textarea {
   }
 
   .stamp-title {
-    font-size: 20px;
-  }
-
-  .compass-dock {
-    bottom: 10px;
-    width: calc(100vw - 20px);
-    justify-content: flex-start;
-  }
-
-  .compass-btn {
-    padding: 7px 9px;
-    font-size: 10px;
+    font-size: 19px;
   }
 }
