@@ -1,51 +1,42 @@
 import './styles.css';
 import { getNextTheme } from './data/palettes';
-import { SceneManager } from './engine/SceneManager';
-import { DeskMode } from './modes/DeskMode';
-import { SlingshotMode } from './modes/SlingshotMode';
-import { StackMode } from './modes/StackMode';
-import { StudioUI } from './ui/StudioUI';
+import { IslandWorld } from './engine/IslandWorld';
+import { ArchipelagoUI } from './ui/ArchipelagoUI';
 
 const canvasRoot = document.getElementById('canvas-root');
 const uiRoot = document.getElementById('ui-root');
 
 if (!canvasRoot || !uiRoot) {
-  throw new Error('VDV workbench root containers missing.');
+  throw new Error('VDV archipelago root containers missing.');
 }
 
-let sceneManager!: SceneManager;
+let world!: IslandWorld;
 
-const ui = new StudioUI(uiRoot, {
-  onSelectMode: (mode) => {
-    sceneManager.switchMode(mode);
+const ui = new ArchipelagoUI(uiRoot, {
+  onSelectIsland: (id) => {
+    world.focusIsland(id, true);
   },
-  onModeAction: (action) => {
-    sceneManager.triggerModeAction(action);
+  onOverview: () => {
+    world.goToOverview(false);
+  },
+  onTriggerToy: (id) => {
+    world.triggerIslandToy(id, true);
   },
   onToggleTheme: () => {
-    const next = getNextTheme(sceneManager.getTheme());
-    sceneManager.setTheme(next);
+    const next = getNextTheme(world.getTheme());
+    world.setTheme(next);
     return next;
   },
-  onSelectTheme: (theme) => {
-    sceneManager.setTheme(theme);
-    return theme;
-  },
-  onCycleShader: () => sceneManager.cycleShaderPreset(),
-  onSheetToggle: (open) => {
-    sceneManager.setInteractionLocked(open);
-  },
 });
 
-sceneManager = new SceneManager(canvasRoot, {
-  onToast: (msg, tone) => ui.showToast(msg, tone),
-  onOpenProject: (projectId) => ui.openProject(projectId),
-  onHudUpdate: (hud) => ui.updateHud(hud),
+world = new IslandWorld(canvasRoot, {
+  onSelectIsland: (id) => {
+    ui.setSelectedIsland(id);
+  },
+  onPinPositions: (pins) => {
+    ui.updatePinPositions(pins);
+  },
+  onToast: (msg, accent) => {
+    ui.showToast(msg, accent);
+  },
 });
-
-sceneManager.registerMode(new DeskMode());
-sceneManager.registerMode(new SlingshotMode());
-sceneManager.registerMode(new StackMode());
-
-sceneManager.switchMode('desk');
-ui.setActiveMode('desk');

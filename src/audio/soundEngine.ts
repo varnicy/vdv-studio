@@ -469,6 +469,73 @@ class SoundEngine {
     this.playSample('glass', { volume: 0.24, rate: 1.2, delay: 0.14 });
   }
 
+  /** Soft water droplet plop when tapping the ocean surface */
+  public waterPlop(pitch = 1.0): void {
+    this.haptic(6);
+    const ctx = this.getReadyCtx();
+    if (ctx) {
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(290 * pitch, now);
+      osc.frequency.exponentialRampToValueAtTime(590 * pitch, now + 0.085);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.09, now + 0.014);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.14);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.15);
+    }
+    this.playSample('drop', { volume: 0.26, rate: 0.92 * pitch, lowpassHz: 1800, jitter: 0.08 });
+  }
+
+  /** Crisp architectural thock + water splash when tapping or focusing an island */
+  public islandSelect(index = 0): void {
+    this.haptic(10);
+    const pitch = 0.92 + index * 0.06;
+    this.playSample('wood', { volume: 0.42, rate: pitch, lowpassHz: 2400, fallbackKey: 'switch' });
+    this.playSample('drop', { volume: 0.22, rate: 0.84 * pitch, delay: 0.04, lowpassHz: 1500 });
+  }
+
+  /** Clean sonar sweep ping (Shore Sweeper beach scan & beacon pulses) */
+  public sonarPulse(pitch = 1.0): void {
+    this.haptic(8);
+    const ctx = this.getReadyCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(660 * pitch, now);
+    osc.frequency.exponentialRampToValueAtTime(990 * pitch, now + 0.04);
+    osc.frequency.exponentialRampToValueAtTime(880 * pitch, now + 0.26);
+    gain.gain.setValueAtTime(0.0008, now);
+    gain.gain.linearRampToValueAtTime(0.085, now + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0006, now + 0.34);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.36);
+  }
+
+  /** Bright metallic coin/signal find ping on Shore Sweeper beach */
+  public sonarFind(step = 0): void {
+    this.haptic([6, 12]);
+    const scale = [1.0, 1.189, 1.335, 1.498];
+    const mult = scale[step % scale.length];
+    this.playSample('metalTink', { volume: 0.36, rate: 1.05 * mult, fallbackKey: 'glass' });
+    this.sonarPulse(1.18 * mult);
+  }
+
+  /** Playful harbor bell / brass chime when clicking the skiff boat */
+  public boatChime(): void {
+    this.haptic(9);
+    this.playSample('bell', { volume: 0.36, rate: 1.18, fallbackKey: 'glass' });
+    this.playSample('pluck', { volume: 0.25, rate: 1.04, delay: 0.07 });
+  }
+
   /** Micro-haptics on supported devices */
   public haptic(pattern: number | number[]): void {
     if (!this.enabled) return;
