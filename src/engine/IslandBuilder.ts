@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { StudioPalette } from '../data/palettes';
 import type { ProceduralTextureSuite } from './ProceduralTextures';
+import { COMMON_NOISE_GLSL } from './PhotorealOcean';
 import { createRoundedBox } from './materials';
 import { IS_MOBILE_OR_TOUCH } from './perf';
 
@@ -71,91 +72,101 @@ export interface CoastalMaterials {
 
 export function createCoastalMaterials(tex: ProceduralTextureSuite, pal: StudioPalette): CoastalMaterials {
   const plaster = new THREE.MeshStandardMaterial({
-    color: pal.plaster,
-    map: tex.stuccoColor,
-    bumpMap: tex.stuccoBump,
-    bumpScale: 0.025,
-    roughness: 0.8,
+    color: '#ffffff',
+    map: tex.plaster.diff,
+    normalMap: tex.plaster.nor,
+    normalScale: new THREE.Vector2(0.75, 0.75),
+    roughnessMap: tex.plaster.rough,
+    roughness: 0.9,
     metalness: 0.02,
   });
 
   const lighthouseTower = new THREE.MeshStandardMaterial({
     color: '#ffffff',
     map: tex.lighthouseStripes,
-    bumpMap: tex.stuccoBump,
-    bumpScale: 0.022,
-    roughness: 0.64,
+    normalMap: tex.plaster.nor,
+    normalScale: new THREE.Vector2(0.65, 0.65),
+    roughnessMap: tex.plaster.rough,
+    roughness: 0.75,
     metalness: 0.04,
   });
 
   const terracotta = new THREE.MeshStandardMaterial({
-    color: '#ffffff',
-    map: tex.terracottaColor,
-    bumpMap: tex.terracottaBump,
-    bumpScale: 0.045,
-    roughness: 0.74,
+    color: '#f2d9cb',
+    map: tex.terracotta.diff,
+    normalMap: tex.terracotta.nor,
+    normalScale: new THREE.Vector2(1.15, 1.15),
+    roughnessMap: tex.terracotta.rough,
+    roughness: 0.85,
     metalness: 0.04,
   });
 
   const woodWarm = new THREE.MeshStandardMaterial({
-    color: '#ffffff',
-    map: tex.woodColor,
-    bumpMap: tex.woodBump,
-    bumpScale: 0.032,
-    roughness: 0.82,
-    metalness: 0.04,
+    color: '#d8c5b4',
+    map: tex.wood.diff,
+    normalMap: tex.wood.nor,
+    normalScale: new THREE.Vector2(0.95, 0.95),
+    roughnessMap: tex.wood.rough,
+    roughness: 0.9,
+    metalness: 0.03,
   });
 
   const woodDark = new THREE.MeshStandardMaterial({
-    color: '#9b7b62',
-    map: tex.woodColor,
-    bumpMap: tex.woodBump,
-    bumpScale: 0.036,
-    roughness: 0.86,
-    metalness: 0.05,
+    color: '#8f7560',
+    map: tex.wood.diff,
+    normalMap: tex.wood.nor,
+    normalScale: new THREE.Vector2(1.0, 1.0),
+    roughnessMap: tex.wood.rough,
+    roughness: 0.92,
+    metalness: 0.04,
   });
 
   const stone = new THREE.MeshStandardMaterial({
-    color: '#f2ece2',
-    map: tex.stoneColor,
-    bumpMap: tex.stoneBump,
-    bumpScale: 0.045,
-    roughness: 0.84,
+    color: '#efeae2',
+    map: tex.cobble.diff,
+    normalMap: tex.cobble.nor,
+    normalScale: new THREE.Vector2(1.1, 1.1),
+    roughnessMap: tex.cobble.rough,
+    roughness: 0.92,
     metalness: 0.03,
   });
 
   const stoneDark = new THREE.MeshStandardMaterial({
-    color: pal.cliffDark,
-    bumpMap: tex.terrainBump,
-    bumpScale: 0.055,
-    roughness: 0.86,
+    color: '#d9d3c9',
+    map: tex.rock.diff,
+    normalMap: tex.rock.nor,
+    normalScale: new THREE.Vector2(1.25, 1.25),
+    roughnessMap: tex.rock.rough,
+    roughness: 0.92,
     metalness: 0.04,
   });
 
   const copper = new THREE.MeshStandardMaterial({
     color: pal.copper,
-    bumpMap: tex.stuccoBump,
-    bumpScale: 0.015,
+    normalMap: tex.plaster.nor,
+    normalScale: new THREE.Vector2(0.35, 0.35),
     roughness: 0.36,
-    metalness: 0.56,
+    metalness: 0.6,
   });
 
   const brass = new THREE.MeshStandardMaterial({
     color: '#E7BD64',
-    roughness: 0.24,
-    metalness: 0.86,
+    roughness: 0.22,
+    metalness: 0.88,
   });
 
   const ironDark = new THREE.MeshStandardMaterial({
     color: pal.ironDark,
     roughness: 0.38,
-    metalness: 0.72,
+    metalness: 0.76,
   });
 
   const stripeRed = new THREE.MeshStandardMaterial({
     color: pal.stripeRed,
-    roughness: 0.5,
-    metalness: 0.06,
+    normalMap: tex.plaster.nor,
+    normalScale: new THREE.Vector2(0.35, 0.35),
+    roughness: 0.55,
+    metalness: 0.05,
   });
 
   const sailCloth = new THREE.MeshStandardMaterial({
@@ -180,47 +191,48 @@ export function createCoastalMaterials(tex: ProceduralTextureSuite, pal: StudioP
     color: pal.warmGlow,
     emissive: pal.warmGlow,
     emissiveIntensity: pal.windowGlowIntensity,
-    roughness: 0.25,
+    roughness: 0.22,
     toneMapped: false,
   });
 
   const lanternCore = new THREE.MeshStandardMaterial({
     color: '#FFF3C4',
     emissive: pal.warmGlow,
-    emissiveIntensity: 3.1,
-    roughness: 0.12,
+    emissiveIntensity: 3.4,
+    roughness: 0.1,
     toneMapped: false,
   });
 
   const foliageDeep = new THREE.MeshStandardMaterial({
     color: pal.foliageDeep,
     bumpMap: tex.foliageNoise,
-    bumpScale: 0.04,
-    roughness: 0.78,
+    bumpScale: 0.05,
+    roughness: 0.82,
     metalness: 0.02,
   });
 
   const foliageMid = new THREE.MeshStandardMaterial({
     color: pal.foliageMid,
     bumpMap: tex.foliageNoise,
-    bumpScale: 0.04,
-    roughness: 0.74,
+    bumpScale: 0.05,
+    roughness: 0.78,
     metalness: 0.02,
   });
 
   const foliageCrown = new THREE.MeshStandardMaterial({
     color: pal.foliageCrown,
     bumpMap: tex.foliageNoise,
-    bumpScale: 0.035,
-    roughness: 0.7,
+    bumpScale: 0.045,
+    roughness: 0.74,
     metalness: 0.02,
   });
 
   const bark = new THREE.MeshStandardMaterial({
-    color: '#694A35',
-    bumpMap: tex.woodBump,
-    bumpScale: 0.04,
-    roughness: 0.9,
+    color: '#7f624c',
+    map: tex.wood.diff,
+    normalMap: tex.wood.nor,
+    normalScale: new THREE.Vector2(0.9, 0.9),
+    roughness: 0.94,
   });
 
   const cloudMat = new THREE.MeshStandardMaterial({
@@ -249,8 +261,6 @@ export function createCoastalMaterials(tex: ProceduralTextureSuite, pal: StudioP
   });
 
   const updatePalette = (next: StudioPalette): void => {
-    plaster.color.set(next.plaster);
-    stoneDark.color.set(next.cliffDark);
     copper.color.set(next.copper);
     ironDark.color.set(next.ironDark);
     stripeRed.color.set(next.stripeRed);
@@ -262,7 +272,7 @@ export function createCoastalMaterials(tex: ProceduralTextureSuite, pal: StudioP
     warmWindow.emissive.set(next.warmGlow);
     warmWindow.emissiveIntensity = next.windowGlowIntensity;
     lanternCore.emissive.set(next.warmGlow);
-    lanternCore.emissiveIntensity = next.isDark ? 3.8 : 2.9;
+    lanternCore.emissiveIntensity = next.isDark ? 4.2 : 3.1;
   };
 
   return {
@@ -297,25 +307,29 @@ export function createCoastalMaterials(tex: ProceduralTextureSuite, pal: StudioP
 /* ============================================================================
    SCULPTED COASTAL TERRAIN WITH EXACT HEIGHT SAMPLING & BIOME STRATA
    ============================================================================ */
+export interface TerrainSharedUniforms {
+  uTime: { value: number };
+  uSunDir: { value: THREE.Vector3 };
+}
+
 export interface TerrainHandle {
   mesh: THREE.Mesh;
   sampleHeight: (x: number, z: number) => number;
-  recolor: (pal: StudioPalette) => void;
 }
 
 export interface CoastalTerrainOptions {
   radius: number;
   seed: number;
   tex: ProceduralTextureSuite;
-  pal: StudioPalette;
+  sharedUniforms: TerrainSharedUniforms;
   coveDir?: [number, number]; // normalized direction where beach sand extends higher
   heightFn: (x: number, z: number, normR: number, angle: number) => number;
 }
 
 export function createCoastalTerrain(opts: CoastalTerrainOptions): TerrainHandle {
-  const rings = IS_MOBILE_OR_TOUCH ? 34 : 52;
-  const segs = IS_MOBILE_OR_TOUCH ? 54 : 80;
-  const { radius, seed, heightFn, tex } = opts;
+  const rings = IS_MOBILE_OR_TOUCH ? 36 : 56;
+  const segs = IS_MOBILE_OR_TOUCH ? 56 : 84;
+  const { radius, seed, heightFn, tex, sharedUniforms } = opts;
 
   const coastScaleAt = (angle: number): number =>
     1 +
@@ -327,14 +341,14 @@ export function createCoastalTerrain(opts: CoastalTerrainOptions): TerrainHandle
     const r = Math.hypot(x, z);
     const angle = Math.atan2(z, x);
     const localMaxR = radius * coastScaleAt(angle);
-    const normR = Math.min(1.35, r / Math.max(0.001, localMaxR));
+    const normR = Math.min(1.45, r / Math.max(0.001, localMaxR));
     return heightFn(x, z, normR, angle);
   };
 
   const vertCount = 1 + rings * segs;
   const positions = new Float32Array(vertCount * 3);
   const uvs = new Float32Array(vertCount * 2);
-  const colors = new Float32Array(vertCount * 3);
+  const biomes = new Float32Array(vertCount * 3); // x: grassWeight, y: rockWeight, z: ambientOcclusion
 
   // Center vertex
   const h0 = evalHeight(0, 0);
@@ -347,24 +361,23 @@ export function createCoastalTerrain(opts: CoastalTerrainOptions): TerrainHandle
   let ptr = 1;
   for (let ri = 1; ri <= rings; ri++) {
     const t = ri / rings;
-    // Concentrate resolution smoothly near coastline & cliffs
     const radialT = Math.pow(t, 0.94);
     for (let si = 0; si < segs; si++) {
       const angle = (si / segs) * Math.PI * 2;
       const localMaxR = radius * coastScaleAt(angle);
-      const r = radialT * localMaxR * 1.18;
+      // Extend underwater sandy apron deeply down into the seabed so refraction looks completely seamless
+      const r = radialT * localMaxR * 1.32;
       const x = Math.cos(angle) * r;
       const z = Math.sin(angle) * r;
       const normR = r / localMaxR;
-      const y = heightFn(x, z, normR, angle);
+      const y = heightFn(x, z, normR, angle) - Math.max(0, normR - 1.0) * 3.8;
 
       positions[ptr * 3] = x;
       positions[ptr * 3 + 1] = y;
       positions[ptr * 3 + 2] = z;
 
-      // Planar world-space UVs for crisp, uniform micro-texture tiling
-      uvs[ptr * 2] = x * 0.25 + 0.5;
-      uvs[ptr * 2 + 1] = z * 0.25 + 0.5;
+      uvs[ptr * 2] = x * 0.45 + 0.5;
+      uvs[ptr * 2 + 1] = z * 0.45 + 0.5;
       ptr++;
     }
   }
@@ -391,96 +404,121 @@ export function createCoastalTerrain(opts: CoastalTerrainOptions): TerrainHandle
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
-  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.setIndex(indices);
   geo.computeVertexNormals();
 
   const normals = geo.getAttribute('normal') as THREE.BufferAttribute;
 
-  const paintColors = (pal: StudioPalette): void => {
-    const cSub = new THREE.Color(pal.submergedSand);
-    const cWet = new THREE.Color(pal.wetSand);
-    const cDry = new THREE.Color(pal.drySand);
-    const cCliffL = new THREE.Color(pal.cliffLight);
-    const cCliffD = new THREE.Color(pal.cliffDark);
-    const cGrassS = new THREE.Color(pal.grassShadow);
-    const cGrassM = new THREE.Color(pal.grassMid);
-    const cGrassH = new THREE.Color(pal.grassSunlit);
-    const tmp = new THREE.Color();
-    const cliffTmp = new THREE.Color();
-    const grassTmp = new THREE.Color();
+  for (let i = 0; i < vertCount; i++) {
+    const x = positions[i * 3];
+    const y = positions[i * 3 + 1];
+    const z = positions[i * 3 + 2];
+    const ny = normals.getY(i);
+    const slope = 1 - Math.max(0, ny);
+    const nMacro = sampleFbm(x * 0.9, z * 0.9, seed + 4.3);
 
-    const colAttr = geo.getAttribute('color') as THREE.BufferAttribute;
-
-    for (let i = 0; i < vertCount; i++) {
-      const x = positions[i * 3];
-      const y = positions[i * 3 + 1];
-      const z = positions[i * 3 + 2];
-      const ny = normals.getY(i);
-      const slope = 1 - Math.max(0, ny);
-      const nMacro = sampleFbm(x * 0.9, z * 0.9, seed + 4.3);
-      const nDetail = sampleNoise2D(x * 3.1, z * 3.1, seed + 12.7);
-
-      // Optional cove bias keeps the sandy beach gently curving upward into sheltered bays
-      let coveBoost = 0;
-      if (opts.coveDir) {
-        const len = Math.max(0.01, Math.hypot(x, z));
-        const dot = (x * opts.coveDir[0] + z * opts.coveDir[1]) / len;
-        coveBoost = Math.max(0, dot) * 0.22;
-      }
-
-      if (y < -0.05) {
-        const depthT = THREE.MathUtils.clamp((-0.05 - y) / 0.85, 0, 1);
-        tmp.copy(cWet).lerp(cSub, depthT * 0.65);
-      } else if (y < 0.14) {
-        const t = (y + 0.05) / 0.19;
-        tmp.copy(cWet).lerp(cDry, THREE.MathUtils.smoothstep(t, 0, 1));
-      } else {
-        // Above waterline: blend dry golden sand -> lush sunlit meadow grass -> stratified limestone cliff
-        const sandHeight = 0.36 + coveBoost + (nMacro - 0.5) * 0.14;
-        const grassBlend = THREE.MathUtils.smoothstep(y, sandHeight - 0.12, sandHeight + 0.18);
-
-        // Rich 3-tone painterly meadow grass (sunlit yellow-green patches + lush emerald dips)
-        const patchT = THREE.MathUtils.clamp(nMacro * 1.15 + (y * 0.16) - 0.18, 0, 1);
-        grassTmp.copy(cGrassS).lerp(cGrassM, THREE.MathUtils.smoothstep(patchT, 0.0, 0.55));
-        grassTmp.lerp(cGrassH, THREE.MathUtils.smoothstep(patchT, 0.45, 0.95));
-
-        tmp.copy(cDry).lerp(grassTmp, grassBlend);
-
-        // Layered geological limestone cliffs on steeper slopes
-        const cliffFactor = THREE.MathUtils.smoothstep(slope, 0.16, 0.42);
-        if (cliffFactor > 0.005) {
-          const strata = Math.sin(y * 8.5 + nMacro * 3.2) * 0.5 + 0.5;
-          cliffTmp.copy(cCliffD).lerp(cCliffL, strata * 0.72 + nDetail * 0.28);
-          tmp.lerp(cliffTmp, cliffFactor);
-        }
-      }
-
-      // Subtle sculpted crease ambient occlusion + warm sunlit peak lift
-      const ao = THREE.MathUtils.clamp(0.84 + Math.min(0.2, Math.max(0, y) * 0.11) - slope * 0.14 + (nDetail - 0.5) * 0.05, 0.72, 1.07);
-      tmp.multiplyScalar(ao);
-
-      colAttr.setXYZ(i, tmp.r, tmp.g, tmp.b);
+    let coveBoost = 0;
+    if (opts.coveDir) {
+      const len = Math.max(0.01, Math.hypot(x, z));
+      const dot = (x * opts.coveDir[0] + z * opts.coveDir[1]) / len;
+      coveBoost = Math.max(0, dot) * 0.24;
     }
-    colAttr.needsUpdate = true;
-  };
 
-  paintColors(opts.pal);
+    const sandHeight = 0.34 + coveBoost + (nMacro - 0.5) * 0.14;
+    const grassWeight = y > 0.14 ? THREE.MathUtils.smoothstep(y, sandHeight - 0.1, sandHeight + 0.22) : 0;
+    const rockWeight = y > 0.12 ? THREE.MathUtils.smoothstep(slope, 0.14, 0.38) : THREE.MathUtils.smoothstep(slope, 0.28, 0.55) * 0.5;
+    const ao = THREE.MathUtils.clamp(0.84 + Math.min(0.18, Math.max(0, y) * 0.1) - slope * 0.14, 0.72, 1.04);
 
+    biomes[i * 3] = grassWeight;
+    biomes[i * 3 + 1] = rockWeight;
+    biomes[i * 3 + 2] = ao;
+  }
+  geo.setAttribute('aBiome', new THREE.BufferAttribute(biomes, 3));
+
+  // Real Photographed Poly Haven PBR Terrain Material: blends Sand, Coastal Rock & Lush Meadow
+  // + glistening wet tidal shoreline + live shimmering underwater caustics!
   const mat = new THREE.MeshStandardMaterial({
-    vertexColors: true,
-    bumpMap: tex.terrainBump,
-    bumpScale: 0.032,
-    roughnessMap: tex.terrainRoughness,
-    roughness: 0.88,
+    color: '#ffffff',
+    normalMap: tex.sand.nor,
+    normalScale: new THREE.Vector2(0.75, 0.75),
+    roughness: 0.9,
     metalness: 0.02,
   });
+
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uSandMap = { value: tex.sand.diff };
+    shader.uniforms.uRockMap = { value: tex.rock.diff };
+    shader.uniforms.uGrassMap = { value: tex.grass.diff };
+    shader.uniforms.uTime = sharedUniforms.uTime;
+    shader.uniforms.uSunDir = sharedUniforms.uSunDir;
+
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        attribute vec3 aBiome;
+        varying vec3 vBiome;
+        varying vec3 vWorldPosT;`,
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        vBiome = aBiome;
+        vWorldPosT = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
+      );
+
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        uniform sampler2D uSandMap;
+        uniform sampler2D uRockMap;
+        uniform sampler2D uGrassMap;
+        uniform float uTime;
+        uniform vec3 uSunDir;
+        varying vec3 vBiome;
+        varying vec3 vWorldPosT;
+        ${COMMON_NOISE_GLSL}`,
+      )
+      .replace(
+        '#include <map_fragment>',
+        `vec2 tUv = vWorldPosT.xz * 0.45;
+        vec3 sandTex  = texture2D(uSandMap, tUv).rgb * vec3(1.16, 1.08, 0.94);
+        vec3 rockTex  = texture2D(uRockMap, tUv * 0.85).rgb * vec3(1.08, 1.04, 0.98);
+        vec3 grassTex = texture2D(uGrassMap, tUv * 0.88).rgb * vec3(0.92, 1.18, 0.74);
+        vec3 biomeAlbedo = mix(sandTex, grassTex, vBiome.x);
+        biomeAlbedo = mix(biomeAlbedo, rockTex, vBiome.y);
+        float tidalWet = smoothstep(0.22, -0.05, vWorldPosT.y);
+        biomeAlbedo *= mix(1.0, 0.56, tidalWet);
+        biomeAlbedo *= vBiome.z;
+        diffuseColor.rgb *= biomeAlbedo;`,
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>
+        float wetGloss = smoothstep(0.24, -0.02, vWorldPosT.y) * smoothstep(-0.5, -0.02, vWorldPosT.y);
+        roughnessFactor = mix(roughnessFactor, 0.22, wetGloss * 0.85);`,
+      )
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+        float subDepth = 0.05 - vWorldPosT.y;
+        if (subDepth > 0.0) {
+          vec2 cFlow = normalize(uSunDir.xz + vec2(0.0001)) * uTime * 0.25;
+          float c1 = underwaterCaustics(vWorldPosT.xz * 0.16 + cFlow, uTime * 0.65);
+          float c2 = underwaterCaustics(vWorldPosT.xz * 0.24 - cFlow * 0.7 + 11.0, uTime * 0.82);
+          float caus = min(c1, c2) + 0.35 * c1 * c2;
+          float edgeFade = smoothstep(0.0, 0.12, subDepth) * exp(-subDepth * 0.38);
+          totalEmissiveRadiance += vec3(1.0, 0.96, 0.82) * caus * edgeFade * (0.45 + 0.85 * max(uSunDir.y, 0.15));
+        }`,
+      );
+  };
 
   const mesh = new THREE.Mesh(geo, mat);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
 
-  return { mesh, sampleHeight: evalHeight, recolor: paintColors };
+  return { mesh, sampleHeight: evalHeight };
 }
 
 /* ============================================================================
