@@ -12,8 +12,8 @@ export interface ArchipelagoUICallbacks {
   onToggleTheme: () => ThemeId;
 }
 
-/** Procedural topographic contour + subtle halftone stamp rendered onto each Atropos card */
-function drawTopographicStamp(canvas: HTMLCanvasElement, spec: IslandSpec, theme: ThemeId): void {
+/** Procedural nautical coastal chart + warm sunlit contour artwork for the Atropos tilt card */
+function drawCoastalChartStamp(canvas: HTMLCanvasElement, spec: IslandSpec, theme: ThemeId): void {
   const pal = getPalette(theme);
   const w = 560;
   const h = 248;
@@ -23,43 +23,45 @@ function drawTopographicStamp(canvas: HTMLCanvasElement, spec: IslandSpec, theme
   if (!ctx) return;
 
   const isFlagship = spec.id === 'shore-sweeper';
-  ctx.fillStyle = pal.isDark ? '#121715' : '#151917';
+
+  // Rich coastal ocean-chart gradient background
+  const bg = ctx.createLinearGradient(0, 0, w, h);
+  if (theme === 'sunset') {
+    bg.addColorStop(0, '#131D3A');
+    bg.addColorStop(0.65, '#1D3354');
+    bg.addColorStop(1, '#3D3759');
+  } else {
+    bg.addColorStop(0, '#113A5C');
+    bg.addColorStop(0.62, '#17668F');
+    bg.addColorStop(1, '#259B9C');
+  }
+  ctx.fillStyle = bg;
   ctx.fillRect(0, 0, w, h);
 
-  // Fine architectural dot-grid background
-  ctx.fillStyle = 'rgba(236, 239, 237, 0.08)';
-  for (let y = 18; y < h; y += 22) {
-    for (let x = 18; x < w; x += 22) {
-      ctx.fillRect(x, y, 1.2, 1.2);
-    }
+  // Delicate sea-chart compass meridian lines
+  ctx.strokeStyle = 'rgba(250, 246, 236, 0.08)';
+  ctx.lineWidth = 1;
+  for (let x = 36; x < w; x += 36) {
+    ctx.beginPath();
+    ctx.moveTo(x + 0.5, 0);
+    ctx.lineTo(x + 0.5, h);
+    ctx.stroke();
+  }
+  for (let y = 36; y < h; y += 36) {
+    ctx.beginPath();
+    ctx.moveTo(0, y + 0.5);
+    ctx.lineTo(w, y + 0.5);
+    ctx.stroke();
   }
 
-  // Deterministic halftone elevation field
   const seedOffset = ISLANDS.findIndex((i) => i.id === spec.id) * 1.9 + 0.7;
   const cx = w * 0.74;
   const cy = h * 0.5;
 
-  for (let y = 12; y < h; y += 11) {
-    for (let x = 12; x < w; x += 11) {
-      const dx = (x - cx) / 145;
-      const dy = (y - cy) / 96;
-      const d = Math.hypot(dx, dy);
-      const warp = Math.sin(Math.atan2(dy, dx) * 3 + seedOffset) * 0.16;
-      const elevation = Math.max(0, 1.12 - (d + warp));
-      if (elevation > 0.12) {
-        const dotR = Math.min(2.7, elevation * 2.2);
-        ctx.fillStyle = elevation > 0.65 ? pal.accent : 'rgba(220, 228, 222, 0.2)';
-        ctx.beginPath();
-        ctx.arc(x, y, dotR, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-  }
-
-  // Crisp topographic elevation contour rings
-  for (let rIdx = 0; rIdx < 5; rIdx++) {
-    const radX = 34 + rIdx * 25;
-    const radY = 24 + rIdx * 17;
+  // Soft sunlit coastal reef bathymetry rings + warm golden sand land fill
+  for (let rIdx = 4; rIdx >= 0; rIdx--) {
+    const radX = 32 + rIdx * 24;
+    const radY = 22 + rIdx * 17;
     ctx.beginPath();
     const steps = 64;
     for (let i = 0; i <= steps; i++) {
@@ -74,33 +76,49 @@ function drawTopographicStamp(canvas: HTMLCanvasElement, spec: IslandSpec, theme
       else ctx.lineTo(px, py);
     }
     ctx.closePath();
+
+    if (rIdx === 1) {
+      ctx.fillStyle = theme === 'sunset' ? 'rgba(245, 180, 108, 0.22)' : 'rgba(242, 219, 168, 0.25)';
+      ctx.fill();
+    } else if (rIdx === 0) {
+      ctx.fillStyle = theme === 'sunset' ? 'rgba(124, 163, 84, 0.34)' : 'rgba(138, 198, 86, 0.38)';
+      ctx.fill();
+    }
+
     const highlightRing = rIdx === 1 || (isFlagship && rIdx === 3);
-    ctx.strokeStyle = highlightRing ? pal.accent : 'rgba(236, 239, 237, 0.2)';
+    ctx.strokeStyle = highlightRing ? pal.gold : 'rgba(250, 246, 236, 0.26)';
     ctx.lineWidth = highlightRing ? 1.6 : 1.0;
     ctx.stroke();
   }
 
-  // Subtle bespoke silhouette detail
+  // Bespoke nautical detail per island
   if (spec.id === 'shore-sweeper') {
     for (let k = 1; k <= 3; k++) {
       ctx.beginPath();
       ctx.arc(cx - 24, cy - 16, k * 32, -0.3, 1.2);
-      ctx.strokeStyle = pal.accent;
-      ctx.globalAlpha = 0.72 - k * 0.18;
+      ctx.strokeStyle = pal.gold;
+      ctx.globalAlpha = 0.78 - k * 0.18;
       ctx.lineWidth = 1.5;
       ctx.stroke();
     }
     ctx.globalAlpha = 1;
+    // Coral lighthouse pinpoint marker
+    ctx.fillStyle = pal.accent;
+    ctx.beginPath();
+    ctx.arc(cx - 24, cy - 16, 4.2, 0, Math.PI * 2);
+    ctx.fill();
   } else if (spec.id === 'pocket-lab') {
-    ctx.strokeStyle = pal.accent;
-    ctx.lineWidth = 1.3;
+    ctx.strokeStyle = pal.gold;
+    ctx.lineWidth = 1.4;
     ctx.beginPath();
     ctx.arc(cx + 68, cy - 18, 22, 0, Math.PI * 2);
     ctx.stroke();
   } else if (spec.id === 'vdv-studio') {
-    ctx.strokeStyle = pal.accent;
-    ctx.lineWidth = 1.4;
-    ctx.strokeRect(cx - 42, cy - 24, 84, 48);
+    ctx.strokeStyle = pal.gold;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 40, Math.PI * 0.15, Math.PI * 1.85);
+    ctx.stroke();
   }
 }
 
@@ -108,7 +126,7 @@ export class ArchipelagoUI {
   private root: HTMLElement;
   private callbacks: ArchipelagoUICallbacks;
 
-  private currentTheme: ThemeId = 'concrete';
+  private currentTheme: ThemeId = 'day';
   private selectedId: IslandId | null = null;
   private atroposInstance: AtroposInstance | null = null;
 
@@ -139,8 +157,8 @@ export class ArchipelagoUI {
         </button>
 
         <div class="header-controls">
-          <button class="tactile-btn compact" id="theme-toggle-btn" title="Switch Concrete / Carbon theme">
-            <span class="accent-dot" style="background:${pal.accent};"></span>${pal.shortLabel}
+          <button class="tactile-btn compact" id="theme-toggle-btn" title="Switch Day / Sunset lighting">
+            <span class="accent-dot" style="background:${pal.gold};"></span>${pal.shortLabel}
           </button>
           <button class="tactile-btn compact" id="sound-toggle-btn" title="Toggle Sound Effects">
             <span class="led on"></span>SFX
@@ -179,14 +197,14 @@ export class ArchipelagoUI {
       this.callbacks.onOverview();
     });
 
-    // Theme Light / Dark toggle
+    // Day / Sunset lighting toggle
     this.themeBtn.addEventListener('click', () => {
       soundEngine.unlock();
       soundEngine.thock(0.92);
       this.currentTheme = this.callbacks.onToggleTheme();
       const nextPal = getPalette(this.currentTheme);
       document.body.dataset.theme = this.currentTheme;
-      this.themeBtn.innerHTML = `<span class="accent-dot" style="background:${nextPal.accent};"></span>${nextPal.shortLabel}`;
+      this.themeBtn.innerHTML = `<span class="accent-dot" style="background:${nextPal.gold};"></span>${nextPal.shortLabel}`;
       if (this.selectedId) {
         this.renderDossier(getIslandById(this.selectedId));
       }
@@ -314,10 +332,10 @@ export class ArchipelagoUI {
       </div>
     `;
 
-    // Draw crisp procedural topographic stamp
+    // Render crisp nautical coastal chart onto the Atropos card
     const canvas = this.dossierEl.querySelector<HTMLCanvasElement>('#stamp-canvas');
     if (canvas) {
-      drawTopographicStamp(canvas, spec, this.currentTheme);
+      drawCoastalChartStamp(canvas, spec, this.currentTheme);
     }
 
     // Mount Atropos 3D tactile tilt card

@@ -11,7 +11,7 @@ export interface IslandSpec {
   // 3D archipelago layout
   pos: [number, number]; // [x, z]
   radius: number;
-  dockOffset: [number, number]; // where the skiff parks relative to island center
+  dockOffset: [number, number]; // where the sailboat parks relative to island center
   cameraOffset: [number, number, number]; // [dx, dy, dz] from island center when focused
   lookOffset: [number, number, number]; // [dx, dy, dz] look target offset
   labelHeight: number;
@@ -31,11 +31,11 @@ export const ISLANDS: IslandSpec[] = [
       'A tactile coastal metal-detecting and scavenging sim built around crisp audio cues, sand excavation, and quiet shoreline atmosphere.',
     actionLabel: 'PING SHORE SONAR',
     pos: [-0.2, 2.7],
-    radius: 2.55,
-    dockOffset: [2.5, 1.45],
-    cameraOffset: [4.1, 4.9, 6.4],
-    lookOffset: [0.0, 0.45, 0.1],
-    labelHeight: 3.35,
+    radius: 2.68,
+    dockOffset: [2.65, 1.55],
+    cameraOffset: [4.5, 5.1, 6.8],
+    lookOffset: [0.0, 0.65, 0.0],
+    labelHeight: 3.95,
   },
   {
     id: 'untitled-02',
@@ -46,12 +46,12 @@ export const ISLANDS: IslandSpec[] = [
     summary:
       'Quiet greybox prototyping alongside Shore Sweeper—exploring vertical traversal, readable terrain, and tight controller-first loops.',
     actionLabel: 'PULSE BEACON',
-    pos: [-6.0, -1.7],
-    radius: 2.25,
-    dockOffset: [2.35, 1.55],
-    cameraOffset: [4.3, 5.2, 6.0],
-    lookOffset: [0.0, 0.9, 0.0],
-    labelHeight: 3.0,
+    pos: [-6.2, -1.7],
+    radius: 2.48,
+    dockOffset: [2.5, 1.6],
+    cameraOffset: [4.6, 5.3, 6.4],
+    lookOffset: [0.0, 0.95, 0.0],
+    labelHeight: 3.55,
   },
   {
     id: 'pocket-lab',
@@ -62,12 +62,12 @@ export const ISLANDS: IslandSpec[] = [
     summary:
       'Short-session, one-handed mobile prototypes testing touch responsiveness and tactile feel before graduating into full releases.',
     actionLabel: 'BOUNCE BUOYS',
-    pos: [5.8, -1.1],
-    radius: 2.15,
-    dockOffset: [-2.25, 1.55],
-    cameraOffset: [3.9, 4.6, 6.0],
-    lookOffset: [0.0, 0.45, 0.0],
-    labelHeight: 1.8,
+    pos: [6.0, -1.1],
+    radius: 2.25,
+    dockOffset: [-2.35, 1.6],
+    cameraOffset: [4.1, 4.7, 6.2],
+    lookOffset: [0.1, 0.45, 0.0],
+    labelHeight: 1.95,
   },
   {
     id: 'vdv-studio',
@@ -78,10 +78,10 @@ export const ISLANDS: IslandSpec[] = [
     summary:
       'An independent game studio building and self-publishing original games for Steam and mobile. Small scopes, crisp feel, clean craft.',
     actionLabel: 'PING MONOLITH',
-    pos: [0.4, -5.9],
-    radius: 2.35,
-    dockOffset: [-1.9, 2.3],
-    cameraOffset: [4.0, 5.0, 6.3],
+    pos: [0.4, -6.1],
+    radius: 2.52,
+    dockOffset: [-2.05, 2.4],
+    cameraOffset: [4.2, 5.1, 6.5],
     lookOffset: [0.0, 0.72, 0.0],
     labelHeight: 2.35,
     isStudioHome: true,
