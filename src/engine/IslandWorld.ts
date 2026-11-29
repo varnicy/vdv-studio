@@ -9,10 +9,18 @@ import { ISLANDS, getIslandById, type IslandId, type IslandSpec } from '../data/
 import { soundEngine } from '../audio/soundEngine';
 import { createProceduralTextures, type ProceduralTextureSuite } from './ProceduralTextures';
 import {
+  buildCoastalEnvironment,
+  createAtmosphericSky,
+  createBathymetryTexture,
+  createCoastalOcean,
+  type IslandBathymetrySource,
+  type OceanSystem,
+  type SkySystem,
+} from './SkyAndOcean';
+import {
   createAnimatedWaterfall,
   createBeachCamp,
   createCedarJetty,
-  createCloudCluster,
   createCoastalBoulder,
   createCoastalLighthouse,
   createCoastalMaterials,
@@ -83,13 +91,6 @@ interface IslandRuntime {
   buoys?: { mesh: THREE.Object3D; basePos: THREE.Vector3; phase: number; vel: number; y: number }[];
 }
 
-interface CloudRuntime {
-  mesh: THREE.Group;
-  speed: number;
-  baseY: number;
-  phase: number;
-}
-
 interface SeabirdRuntime {
   group: THREE.Group;
   leftWing: THREE.Object3D;
@@ -121,25 +122,25 @@ export class IslandWorld {
   private textures: ProceduralTextureSuite;
   private mats: CoastalMaterials;
   private terrains: TerrainHandle[] = [];
+  private bathySources: IslandBathymetrySource[] = [];
+  private bathymetryTex!: THREE.DataTexture;
 
   private theme: ThemeId = 'day';
   private selectedId: IslandId | null = null;
   private hoveredId: IslandId | null = null;
   private interactionLocked = false;
 
-  // Lighting & Atmosphere
+  // Lighting & Atmospheric Sky / Ocean Systems
   private hemiLight: THREE.HemisphereLight;
   private keyLight: THREE.DirectionalLight;
   private fillLight: THREE.DirectionalLight;
   private rimLight: THREE.DirectionalLight;
-  private skyMat!: THREE.ShaderMaterial;
-  private oceanMat!: THREE.ShaderMaterial;
-  private oceanMesh!: THREE.Mesh;
+  private sky!: SkySystem;
+  private ocean!: OceanSystem;
   private waterfallUniforms?: { uTime: { value: number }; uColor: { value: THREE.Color }; uFoam: { value: THREE.Color } };
 
   // World entities
   private islands = new Map<IslandId, IslandRuntime>();
-  private clouds: CloudRuntime[] = [];
   private seabirds: SeabirdRuntime[] = [];
 
   // Living Coastal Sailboat
@@ -195,42 +196,42 @@ export class IslandWorld {
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.appendChild(this.renderer.domElement);
 
-    // 2. Scene, Fog & Matching Dynamic Sky PMREM Environment Map
+    // 2. Scene, Fog & Matching Physical Sky PMREM Environment Map
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(pal.fogColor);
-    this.scene.fog = new THREE.FogExp2(pal.fogColor, 0.0155);
+    this.scene.fog = new THREE.FogExp2(pal.fogColor, 0.0115);
 
-    this.envRT = this.buildSkyEnvironment(pal);
+    this.envRT = buildCoastalEnvironment(this.renderer, pal);
     this.scene.environment = this.envRT.texture;
-    this.scene.environmentIntensity = 0.72;
+    this.scene.environmentIntensity = 0.78;
 
     // 3. Camera & Smooth Damped Orbit Controls
-    this.camera = new THREE.PerspectiveCamera(34, w / h, 0.25, 180);
+    this.camera = new THREE.PerspectiveCamera(40, w / h, 0.25, 220);
     this.controls = new CameraControls(this.camera, this.renderer.domElement);
     this.controls.smoothTime = 0.28;
     this.controls.draggingSmoothTime = 0.14;
     this.controls.minDistance = 5.4;
     this.controls.maxDistance = 30;
-    this.controls.minPolarAngle = 0.36;
-    this.controls.maxPolarAngle = Math.PI * 0.445;
+    this.controls.minPolarAngle = 0.34;
+    this.controls.maxPolarAngle = Math.PI * 0.485; // allow cinematic low-angle views of sky, clouds & sunset!
     this.controls.dollySpeed = 0.85;
     this.controls.truckSpeed = 1.1;
 
     // 4. Selective HDR Post-Processing (4x MSAA HalfFloat -> Subtle Bloom -> ACES Output)
     this.setupPostProcessing(w, h, pal);
 
-    // 5. Three-Point Sunlit Coastal Lighting Rig
+    // 5. Balanced Sunlit Coastal Lighting Rig (forward-right key sun + warm camera-side sky fill)
     this.hemiLight = new THREE.HemisphereLight(pal.hemiSky, pal.hemiGround, pal.hemiIntensity);
     this.scene.add(this.hemiLight);
 
     this.keyLight = new THREE.DirectionalLight(pal.keyColor, pal.keyIntensity);
-    this.keyLight.position.set(...pal.sunDir);
+    this.keyLight.position.set(pal.sunDir[0], Math.max(7.0, pal.sunDir[1]), pal.sunDir[2]);
     this.keyLight.castShadow = true;
     const shadowRes = IS_MOBILE_OR_TOUCH ? 1024 : 2048;
     this.keyLight.shadow.mapSize.set(shadowRes, shadowRes);
     this.keyLight.shadow.camera.near = 2;
-    this.keyLight.shadow.camera.far = 52;
-    const d = 13.8;
+    this.keyLight.shadow.camera.far = 54;
+    const d = 14.2;
     this.keyLight.shadow.camera.left = -d;
     this.keyLight.shadow.camera.right = d;
     this.keyLight.shadow.camera.top = d;
@@ -239,24 +240,31 @@ export class IslandWorld {
     this.keyLight.shadow.normalBias = 0.032;
     this.scene.add(this.keyLight);
 
+    // Soft sky-bounce fill from camera-front-left so lighthouse & cottage facades always read crisp & warm
     this.fillLight = new THREE.DirectionalLight(pal.fillColor, pal.fillIntensity);
-    this.fillLight.position.set(-14, 9, -8);
+    this.fillLight.position.set(-11, 10, 14);
     this.scene.add(this.fillLight);
 
     this.rimLight = new THREE.DirectionalLight(pal.rimColor, pal.rimIntensity);
-    this.rimLight.position.set(-6, 8, -16);
+    this.rimLight.position.set(6, 7, 15);
     this.scene.add(this.rimLight);
 
-    // 6. Generate Procedural PBR Textures & Shared Coastal Materials
+    // 6. Procedural PBR Textures & Shared Coastal Materials
     this.textures = createProceduralTextures();
     this.mats = createCoastalMaterials(this.textures, pal);
 
-    // 7. Build Living Coastal World
-    this.buildSkyDome(pal);
-    this.buildOcean(pal);
+    // 7. Build Islands FIRST -> Bake Exact 512x512 Archipelago Bathymetry -> Mount Sky & Ocean!
     this.buildAllIslands(pal);
+    this.bathymetryTex = createBathymetryTexture(this.bathySources);
+
+    this.sky = createAtmosphericSky(pal);
+    this.scene.add(this.sky.mesh);
+
+    this.ocean = createCoastalOcean(pal, this.bathymetryTex, this.ripples);
+    this.scene.add(this.ocean.mesh);
+
     this.buildSailboat();
-    this.buildCloudsAndSeabirds();
+    this.buildSeabirds();
 
     this.goToOverview(true);
     this.bindEvents();
@@ -277,8 +285,8 @@ export class IslandWorld {
       composer.setSize(w, h);
 
       const renderPass = new RenderPass(this.scene, this.camera);
-      // Selective bloom ONLY on HDR highlights (> 1.06): sun glints, warm lanterns & windows!
-      const bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), pal.bloomStrength, 0.52, 1.06);
+      // Selective bloom ONLY on HDR highlights (> 1.06): sun glitter diamonds, sun disc & warm lanterns!
+      const bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), pal.bloomStrength, 0.56, 1.06);
       const outputPass = new OutputPass();
 
       composer.addPass(renderPass);
@@ -291,310 +299,6 @@ export class IslandWorld {
       this.composer = null;
       this.bloomPass = null;
     }
-  }
-
-  /** Procedural atmospheric HDR Sky PMREM environment map matching Day / Sunset */
-  private buildSkyEnvironment(pal: StudioPalette): THREE.WebGLRenderTarget {
-    const envScene = new THREE.Scene();
-    const domeGeo = new THREE.SphereGeometry(20, 28, 18);
-    const sunDir = new THREE.Vector3(...pal.sunDir).normalize();
-    const domeMat = new THREE.ShaderMaterial({
-      side: THREE.BackSide,
-      uniforms: {
-        uZenith: { value: new THREE.Color(pal.skyZenith) },
-        uMid: { value: new THREE.Color(pal.skyMid) },
-        uHorizon: { value: new THREE.Color(pal.skyHorizon) },
-        uOcean: { value: new THREE.Color(pal.oceanMid) },
-        uSunCol: { value: new THREE.Color(pal.sunColor) },
-        uSunDir: { value: sunDir },
-      },
-      vertexShader: /* glsl */ `
-        varying vec3 vDir;
-        void main() {
-          vDir = normalize(position);
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-        }
-      `,
-      fragmentShader: /* glsl */ `
-        uniform vec3 uZenith;
-        uniform vec3 uMid;
-        uniform vec3 uHorizon;
-        uniform vec3 uOcean;
-        uniform vec3 uSunCol;
-        uniform vec3 uSunDir;
-        varying vec3 vDir;
-        void main() {
-          float y = vDir.y;
-          vec3 sky = y >= 0.0
-            ? mix(mix(uHorizon, uMid, smoothstep(0.0, 0.35, y)), uZenith, smoothstep(0.25, 0.9, y))
-            : mix(uHorizon, uOcean, smoothstep(0.0, -0.55, y));
-          float sunHalo = pow(max(0.0, dot(vDir, uSunDir)), 10.0);
-          sky += uSunCol * sunHalo * 1.4;
-          gl_FragColor = vec4(sky, 1.0);
-        }
-      `,
-    });
-    envScene.add(new THREE.Mesh(domeGeo, domeMat));
-
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
-    const rt = pmrem.fromScene(envScene, 0.04);
-    pmrem.dispose();
-    domeGeo.dispose();
-    domeMat.dispose();
-    return rt;
-  }
-
-  /** Atmospheric coastal sky dome with luminous horizon gradient & glowing golden sun disc */
-  private buildSkyDome(pal: StudioPalette): void {
-    const sunDir = new THREE.Vector3(...pal.sunDir).normalize();
-    this.skyMat = new THREE.ShaderMaterial({
-      side: THREE.BackSide,
-      depthWrite: false,
-      fog: false,
-      uniforms: {
-        uZenith: { value: new THREE.Color(pal.skyZenith) },
-        uMid: { value: new THREE.Color(pal.skyMid) },
-        uHorizon: { value: new THREE.Color(pal.skyHorizon) },
-        uSunCol: { value: new THREE.Color(pal.sunColor) },
-        uSunDir: { value: sunDir },
-      },
-      vertexShader: /* glsl */ `
-        varying vec3 vDir;
-        void main() {
-          vec4 wp = modelMatrix * vec4(position, 1.0);
-          vDir = normalize(wp.xyz);
-          gl_Position = projectionMatrix * viewMatrix * wp;
-        }
-      `,
-      fragmentShader: /* glsl */ `
-        uniform vec3 uZenith;
-        uniform vec3 uMid;
-        uniform vec3 uHorizon;
-        uniform vec3 uSunCol;
-        uniform vec3 uSunDir;
-        varying vec3 vDir;
-        void main() {
-          vec3 d = normalize(vDir);
-          float h = clamp(d.y, 0.0, 1.0);
-          vec3 col = mix(uHorizon, uMid, smoothstep(0.0, 0.28, h));
-          col = mix(col, uZenith, smoothstep(0.22, 0.85, h));
-
-          // Warm Rayleigh sun glow + radiant HDR sun disc
-          float sunDot = max(0.0, dot(d, normalize(uSunDir)));
-          float halo = pow(sunDot, 7.0) * 0.34 + pow(sunDot, 42.0) * 0.45;
-          float disc = smoothstep(0.9965, 0.9988, sunDot);
-          col += uSunCol * halo + uSunCol * disc * 1.45;
-
-          gl_FragColor = vec4(col, 1.0);
-        }
-      `,
-    });
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(115, 32, 20), this.skyMat);
-    this.scene.add(dome);
-  }
-
-  /**
-   * Animated Gerstner-swell stylized coastal ocean:
-   * - Real displaced gentle ocean swells
-   * - Luminous turquoise-to-cerulean-to-sapphire depth absorption hugging every island & islet
-   * - Shimmering dual-layer coastal caustics in shallow sandbars
-   * - Animated lacy breaking white surf foam & shore wash
-   * - Physical Fresnel sky reflection + glittering golden sun sparkles (HDR bloom!)
-   * - Interactive ripples that physically bend wave normals
-   */
-  private buildOcean(pal: StudioPalette): void {
-    // Include all 4 islands PLUS Pocket Lab's eastern companion islet for accurate turquoise lagoon shallows!
-    const islandVecs: THREE.Vector4[] = [
-      ...ISLANDS.map((isl, idx) => new THREE.Vector4(isl.pos[0], isl.pos[1], isl.radius * 0.92, idx * 1.6)),
-      new THREE.Vector4(ISLANDS[2].pos[0] + 1.42, ISLANDS[2].pos[1] - 0.36, 1.18, 7.2),
-    ];
-
-    const sunDir = new THREE.Vector3(...pal.sunDir).normalize();
-
-    this.oceanMat = new THREE.ShaderMaterial({
-      uniforms: {
-        uTime: { value: 0 },
-        uDeep: { value: new THREE.Color(pal.oceanDeep) },
-        uMid: { value: new THREE.Color(pal.oceanMid) },
-        uShallow: { value: new THREE.Color(pal.oceanShallow) },
-        uFoam: { value: new THREE.Color(pal.oceanFoam) },
-        uSpec: { value: new THREE.Color(pal.oceanSpecColor) },
-        uSkyZenith: { value: new THREE.Color(pal.skyZenith) },
-        uSkyHorizon: { value: new THREE.Color(pal.skyHorizon) },
-        uFog: { value: new THREE.Color(pal.fogColor) },
-        uSunDir: { value: sunDir },
-        uIsDark: { value: pal.isDark ? 1.0 : 0.0 },
-        uIslands: { value: islandVecs },
-        uRipples: { value: this.ripples },
-      },
-      vertexShader: /* glsl */ `
-        uniform float uTime;
-        varying vec3 vWorldPos;
-        void main() {
-          vec4 wp = modelMatrix * vec4(position, 1.0);
-          float distFade = 1.0 - smoothstep(14.0, 48.0, length(wp.xz));
-          float swell =
-            sin(wp.x * 0.62 + wp.z * 0.38 + uTime * 1.15) * 0.042 +
-            cos(wp.x * 0.35 - wp.z * 0.78 + uTime * 0.92) * 0.032 +
-            sin(wp.x * 1.45 + wp.z * 1.15 - uTime * 1.55) * 0.014;
-          wp.y += swell * distFade;
-          vWorldPos = wp.xyz;
-          gl_Position = projectionMatrix * viewMatrix * wp;
-        }
-      `,
-      fragmentShader: /* glsl */ `
-        uniform float uTime;
-        uniform vec3 uDeep;
-        uniform vec3 uMid;
-        uniform vec3 uShallow;
-        uniform vec3 uFoam;
-        uniform vec3 uSpec;
-        uniform vec3 uSkyZenith;
-        uniform vec3 uSkyHorizon;
-        uniform vec3 uFog;
-        uniform vec3 uSunDir;
-        uniform float uIsDark;
-        uniform vec4 uIslands[5];
-        uniform vec4 uRipples[6];
-        varying vec3 vWorldPos;
-
-        // Multi-directional analytical wave height for smooth glossy water normals
-        float waveHeight(vec2 p, float t) {
-          float w1 = sin(p.x * 1.2 + p.y * 0.55 + t * 1.05) * 0.048;
-          float w2 = cos(p.x * 0.78 - p.y * 1.42 + t * 0.86) * 0.038;
-          float w3 = sin(p.x * 2.55 - p.y * 2.15 - t * 1.48) * 0.016;
-          float w4 = cos(p.x * 4.4 + p.y * 3.8 + t * 1.9) * 0.006;
-          return w1 + w2 + w3 + w4;
-        }
-
-        // Crisp stylized underwater caustic lattice shimmering on sunlit sandbars
-        float causticLattice(vec2 p, float t) {
-          vec2 uv = p * 1.65;
-          float a = sin(uv.x + sin(uv.y * 1.25 + t * 1.05)) * cos(uv.y - cos(uv.x * 1.15 - t * 0.9));
-          float b = sin(uv.x * 1.55 - t * 0.85 + uv.y * 0.95) * sin(uv.y * 1.6 + t * 0.72);
-          float c = abs(a + b) * 0.55;
-          return smoothstep(0.36, 0.86, c);
-        }
-
-        void main() {
-          vec2 p = vWorldPos.xz;
-          float distFromCenter = length(p);
-
-          // 1. Analytical surface normal + interactive tap/boat ripple normal tilt
-          float eps = 0.075;
-          float hC = waveHeight(p, uTime);
-          float hX = waveHeight(p + vec2(eps, 0.0), uTime);
-          float hZ = waveHeight(p + vec2(0.0, eps), uTime);
-          vec2 grad = vec2(hX - hC, hZ - hC) / eps;
-
-          float rippleFoam = 0.0;
-          for (int i = 0; i < 6; i++) {
-            vec4 rip = uRipples[i];
-            float age = uTime - rip.z;
-            if (age > 0.0 && age < 2.4 && rip.w > 0.01) {
-              float t = age / 2.4;
-              float radius = 0.16 + t * (3.1 + rip.w * 1.3);
-              vec2 toP = p - rip.xy;
-              float d = length(toP);
-              float band = d - radius;
-              float env = exp(-band * band * 24.0) * (1.0 - t) * (1.0 - t) * rip.w;
-              if (d > 0.001) {
-                grad += normalize(toP) * sin(band * 16.0) * env * 0.38;
-              }
-              float ring = smoothstep(0.075, 0.01, abs(band)) * (1.0 - t) * (1.0 - t) * min(1.0, rip.w);
-              rippleFoam = max(rippleFoam, ring);
-            }
-          }
-
-          vec3 N = normalize(vec3(-grad.x, 1.0, -grad.y));
-          vec3 V = normalize(cameraPosition - vWorldPos);
-          vec3 L = normalize(uSunDir);
-          vec3 H = normalize(L + V);
-
-          // 2. Depth-based turquoise coastal shallows + animated lacy surf foam + leeward shadow
-          float shallowMask = 0.0;
-          float midMask = 0.0;
-          float foamMask = 0.0;
-          float shadowMask = 0.0;
-          vec2 shadowDir = normalize(-uSunDir.xz);
-
-          for (int i = 0; i < 5; i++) {
-            vec4 isl = uIslands[i];
-            vec2 rel = p - isl.xy;
-            float ang = atan(rel.y, rel.x);
-            float organicRad = isl.z * (1.0 + sin(ang * 2.0 + isl.w) * 0.08 + cos(ang * 3.0 - isl.w) * 0.06);
-            float d = length(rel) - organicRad;
-
-            // Soft leeward contact shadow cast across adjacent water
-            float ds = length(p - (isl.xy + shadowDir * 0.55)) - organicRad * 0.96;
-            shadowMask = max(shadowMask, (1.0 - smoothstep(-0.15, 0.85, ds)) * smoothstep(-0.15, 0.12, d));
-
-            if (d < 4.5) {
-              float mNear = 1.0 - smoothstep(-0.2, 2.35, d);
-              float mMid = 1.0 - smoothstep(0.0, 4.4, d);
-              shallowMask = max(shallowMask, mNear * mNear);
-              midMask = max(midMask, mMid);
-
-              if (d > -0.55 && d < 1.65) {
-                float lace =
-                  sin(ang * 10.0 + uTime * 1.4 + isl.w) * 0.055 +
-                  cos(ang * 17.0 - uTime * 1.9 + isl.w * 2.0) * 0.025;
-                // Primary lapping shoreline surf band
-                float shore = smoothstep(0.19, 0.02, abs(d - 0.04 + lace));
-                // Rhythmic second outer surf curl pulsing gently toward shore
-                float ph = fract(uTime * 0.22 + isl.w * 0.19);
-                float curlR = 0.12 + ph * 0.82;
-                float curl = smoothstep(0.065, 0.012, abs(d - curlR + lace * 0.75)) *
-                             (1.0 - ph) * smoothstep(0.0, 0.18, ph);
-                foamMask = max(foamMask, max(shore * 0.92, curl * 0.56));
-              }
-            }
-          }
-
-          // Deep cobalt -> cerulean midwater -> luminous sunlit turquoise shallows
-          vec3 waterCol = mix(uDeep, uMid, clamp(midMask * 0.88 + (1.0 - smoothstep(4.0, 26.0, distFromCenter)) * 0.35, 0.0, 1.0));
-          waterCol = mix(waterCol, uShallow, clamp(shallowMask * 0.92, 0.0, 1.0));
-
-          // Animated golden-aqua caustics gleaming on shallow coastal reefs
-          float caustics = causticLattice(p, uTime) * shallowMask * (1.0 - shallowMask * 0.25);
-          waterCol += mix(uShallow, uFoam, 0.65) * caustics * (uIsDark > 0.5 ? 0.14 : 0.26);
-
-          // 3. Physical Fresnel sky reflection + glittering golden sun specular path!
-          float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.2);
-          vec3 reflDir = reflect(-V, N);
-          vec3 skyRefl = mix(uSkyHorizon, uSkyZenith, clamp(reflDir.y * 1.35, 0.0, 1.0));
-          waterCol = mix(waterCol, skyRefl, fresnel * (uIsDark > 0.5 ? 0.58 : 0.52));
-
-          // Subtle diffuse wave crest light
-          float waveDiff = max(0.0, dot(N, L));
-          waterCol *= 0.9 + waveDiff * 0.16;
-
-          // Broad sun sheen + crisp HDR ocean glitter sparkles
-          float specBroad = pow(max(dot(N, H), 0.0), 32.0) * (uIsDark > 0.5 ? 0.45 : 0.26);
-          float specGlint = pow(max(dot(N, H), 0.0), 185.0) * (uIsDark > 0.5 ? 1.85 : 1.55);
-          waterCol += uSpec * (specBroad + specGlint);
-
-          // 4. Soft leeward shadow + crisp white coastal foam + interactive tap ripple rings
-          waterCol *= 1.0 - shadowMask * (uIsDark > 0.5 ? 0.34 : 0.2);
-          waterCol = mix(waterCol, uFoam, clamp(foamMask, 0.0, 0.92));
-          waterCol = mix(waterCol, uFoam, clamp(rippleFoam * 0.88, 0.0, 0.9));
-
-          // 5. Seamless coastal horizon atmospheric haze
-          float fogFactor = smoothstep(26.0, 72.0, distFromCenter);
-          waterCol = mix(waterCol, uFog, fogFactor);
-
-          gl_FragColor = vec4(waterCol, 1.0);
-        }
-      `,
-    });
-
-    const segs = IS_MOBILE_OR_TOUCH ? 72 : 124;
-    const geo = new THREE.PlaneGeometry(165, 165, segs, segs);
-    geo.rotateX(-Math.PI / 2);
-    this.oceanMesh = new THREE.Mesh(geo, this.oceanMat);
-    this.oceanMesh.position.y = 0;
-    this.oceanMesh.receiveShadow = true;
-    this.scene.add(this.oceanMesh);
   }
 
   private buildAllIslands(pal: StudioPalette): void {
@@ -672,6 +376,12 @@ export class IslandWorld {
       },
     });
     this.terrains.push(terrain);
+    this.bathySources.push({
+      worldX: rt.spec.pos[0],
+      worldZ: rt.spec.pos[1],
+      maxRadius: 2.68,
+      sampleHeight: terrain.sampleHeight,
+    });
     rt.root.add(terrain.mesh);
 
     // 1. Hero Red & White Striped Coastal Lighthouse crowned firmly on the headland
@@ -680,6 +390,9 @@ export class IslandWorld {
     const lhZ = -0.58;
     lh.group.position.set(lhX, terrain.sampleHeight(lhX, lhZ) - 0.14, lhZ);
     lh.group.rotation.y = 0.35;
+    lh.beamPivot.traverse((o) => {
+      o.renderOrder = 2;
+    });
     rt.root.add(lh.group);
     rt.lighthouseBeam = lh.beamPivot;
 
@@ -689,10 +402,13 @@ export class IslandWorld {
     const cotZ = -0.88;
     cottage.group.position.set(cotX, terrain.sampleHeight(cotX, cotZ) - 0.08, cotZ);
     cottage.group.rotation.y = -0.24;
+    cottage.smokePuffs.forEach((p) => {
+      p.mesh.renderOrder = 2;
+    });
     rt.root.add(cottage.group);
     rt.smokePuffs = cottage.smokePuffs;
 
-    // 3. Weathered 14-plank Cedar Jetty stretching into the turquoise cove
+    // 3. Weathered 14-plank Cedar Jetty stretching into the crystal-clear turquoise cove
     const jetty = createCedarJetty(this.mats, 1.48);
     jetty.position.set(1.42, 0.14, 0.75);
     jetty.rotation.y = -0.44;
@@ -752,7 +468,7 @@ export class IslandWorld {
       [0.42, -1.68, 0.3, 9.5, true],
     ] as [number, number, number, number, boolean][]) {
       const b = createCoastalBoulder(br, seed, this.mats.stoneDark, mossy ? this.mats.foliageMid : undefined, 0.65);
-      b.position.set(bx, Math.max(-0.04, terrain.sampleHeight(bx, bz) - 0.04), bz);
+      b.position.set(bx, Math.max(-0.08, terrain.sampleHeight(bx, bz) - 0.04), bz);
       rt.root.add(b);
     }
 
@@ -769,6 +485,7 @@ export class IslandWorld {
     });
     const sonarRing = new THREE.Mesh(sonarGeo, sonarMat);
     sonarRing.position.set(0.55, terrain.sampleHeight(0.55, 0.55) + 0.08, 0.55);
+    sonarRing.renderOrder = 2;
     sonarRing.raycast = () => {};
     rt.root.add(sonarRing);
     rt.sonarRing = sonarRing;
@@ -799,6 +516,7 @@ export class IslandWorld {
       });
       const nRing = new THREE.Mesh(nRingGeo, nRingMat);
       nRing.position.set(nx, ny + 0.07, nz);
+      nRing.renderOrder = 2;
       nRing.raycast = () => {};
       rt.root.add(nRing);
 
@@ -837,6 +555,12 @@ export class IslandWorld {
       },
     });
     this.terrains.push(terrain);
+    this.bathySources.push({
+      worldX: rt.spec.pos[0],
+      worldZ: rt.spec.pos[1],
+      maxRadius: 2.48,
+      sampleHeight: terrain.sampleHeight,
+    });
     rt.root.add(terrain.mesh);
 
     // 1. Stone & Timber Highland Windmill Watchtower crowning the peak!
@@ -863,6 +587,7 @@ export class IslandWorld {
     });
     const bRing = new THREE.Mesh(bRingGeo, bRingMat);
     bRing.position.set(wx, wy + 1.76, wz);
+    bRing.renderOrder = 2;
     bRing.raycast = () => {};
     rt.root.add(bRing);
     rt.beaconRing = bRing;
@@ -873,6 +598,9 @@ export class IslandWorld {
     wf.group.position.set(0.74, 0.0, 0.8);
     wf.group.rotation.y = 0.74;
     wf.group.scale.set(1.0, wfTopH / 1.18, 1.0);
+    wf.group.traverse((o) => {
+      o.renderOrder = 2;
+    });
     rt.root.add(wf.group);
     this.waterfallUniforms = wf.uniforms;
 
@@ -912,7 +640,7 @@ export class IslandWorld {
       [-1.58, -0.18, 0.32, 7.5],
     ]) {
       const b = createCoastalBoulder(br, seed, this.mats.stoneDark, this.mats.foliageMid, 0.66);
-      b.position.set(bx, Math.max(-0.04, terrain.sampleHeight(bx, bz) - 0.05), bz);
+      b.position.set(bx, Math.max(-0.08, terrain.sampleHeight(bx, bz) - 0.05), bz);
       rt.root.add(b);
     }
   }
@@ -934,6 +662,12 @@ export class IslandWorld {
     });
     mainTerrain.mesh.position.set(-0.62, 0, 0.12);
     this.terrains.push(mainTerrain);
+    this.bathySources.push({
+      worldX: rt.spec.pos[0] - 0.62,
+      worldZ: rt.spec.pos[1] + 0.12,
+      maxRadius: 1.78,
+      sampleHeight: mainTerrain.sampleHeight,
+    });
     rt.root.add(mainTerrain.mesh);
 
     const sideTerrain = createCoastalTerrain({
@@ -951,6 +685,12 @@ export class IslandWorld {
     });
     sideTerrain.mesh.position.set(1.42, 0, -0.36);
     this.terrains.push(sideTerrain);
+    this.bathySources.push({
+      worldX: rt.spec.pos[0] + 1.42,
+      worldZ: rt.spec.pos[1] - 0.36,
+      maxRadius: 1.16,
+      sampleHeight: sideTerrain.sampleHeight,
+    });
     rt.root.add(sideTerrain.mesh);
 
     // 1. Arched Cedar & Catenary-Rope Footbridge spanning the crystal turquoise channel!
@@ -1030,6 +770,12 @@ export class IslandWorld {
       },
     });
     this.terrains.push(terrain);
+    this.bathySources.push({
+      worldX: rt.spec.pos[0],
+      worldZ: rt.spec.pos[1],
+      maxRadius: 2.52,
+      sampleHeight: terrain.sampleHeight,
+    });
     rt.root.add(terrain.mesh);
 
     // 1. Mediterranean Cobblestone Harbor Citadel + Colonnade Arches + Monumental V·D·V
@@ -1067,7 +813,7 @@ export class IslandWorld {
       [1.34, 1.18, 0.24, 6.8],
     ]) {
       const b = createCoastalBoulder(br, seed, this.mats.stoneDark, this.mats.foliageMid, 0.62);
-      b.position.set(bx, Math.max(-0.04, terrain.sampleHeight(bx, bz) - 0.04), bz);
+      b.position.set(bx, Math.max(-0.08, terrain.sampleHeight(bx, bz) - 0.04), bz);
       rt.root.add(b);
     }
   }
@@ -1085,33 +831,15 @@ export class IslandWorld {
     this.scene.add(this.boatGroup);
   }
 
-  /** Fluffy drifting coastal clouds + gliding white seabirds bringing the archipelago to life! */
-  private buildCloudsAndSeabirds(): void {
-    const cloudConfigs: [number, number, number, number, number][] = [
-      [-12, 7.6, -10, 1.25, 0.24],
-      [7, 8.4, -14, 1.45, 0.19],
-      [15, 7.2, -3, 1.15, 0.27],
-      [-16, 8.1, 4, 1.35, 0.21],
-      [2, 9.0, 9, 1.1, 0.22],
-      [-5, 7.8, -18, 1.5, 0.17],
-      [11, 8.6, 11, 1.2, 0.25],
-    ];
-    cloudConfigs.forEach(([x, y, z, scale, speed], idx) => {
-      const mesh = createCloudCluster(idx * 3.1 + 1.2, this.mats);
-      mesh.position.set(x, y, z);
-      mesh.scale.setScalar(scale);
-      mesh.rotation.y = idx * 0.9;
-      this.scene.add(mesh);
-      this.clouds.push({ mesh, speed, baseY: y, phase: idx * 1.4 });
-    });
-
+  /** Gliding white coastal seabirds soaring peacefully above the islands */
+  private buildSeabirds(): void {
     const birdConfigs: { center: [number, number, number]; rx: number; rz: number; speed: number; phase: number }[] = [
-      { center: [-0.2, 4.1, 2.7], rx: 3.1, rz: 2.5, speed: 0.42, phase: 0.0 },
-      { center: [-0.2, 4.45, 2.7], rx: 3.4, rz: 2.8, speed: 0.39, phase: 0.7 },
-      { center: [-6.0, 4.3, -1.7], rx: 2.8, rz: 2.4, speed: 0.46, phase: 2.1 },
-      { center: [-6.0, 4.65, -1.7], rx: 3.1, rz: 2.7, speed: 0.43, phase: 2.65 },
-      { center: [5.8, 3.6, -1.1], rx: 3.2, rz: 2.5, speed: 0.4, phase: 4.0 },
-      { center: [0.4, 3.9, -5.9], rx: 3.0, rz: 2.6, speed: 0.37, phase: 5.2 },
+      { center: [-0.2, 4.2, 2.7], rx: 3.1, rz: 2.5, speed: 0.42, phase: 0.0 },
+      { center: [-0.2, 4.55, 2.7], rx: 3.4, rz: 2.8, speed: 0.39, phase: 0.7 },
+      { center: [-6.2, 4.4, -1.7], rx: 2.8, rz: 2.4, speed: 0.46, phase: 2.1 },
+      { center: [-6.2, 4.75, -1.7], rx: 3.1, rz: 2.7, speed: 0.43, phase: 2.65 },
+      { center: [6.0, 3.6, -1.1], rx: 3.2, rz: 2.5, speed: 0.4, phase: 4.0 },
+      { center: [0.4, 3.9, -6.1], rx: 3.0, rz: 2.6, speed: 0.37, phase: 5.2 },
     ];
     for (const cfg of birdConfigs) {
       const { group, leftWing, rightWing } = createSeabird(this.mats);
@@ -1158,7 +886,6 @@ export class IslandWorld {
   public setTheme(theme: ThemeId): void {
     this.theme = theme;
     const pal = getPalette(theme);
-    const sunDir = new THREE.Vector3(...pal.sunDir).normalize();
 
     this.renderer.toneMappingExposure = pal.exposure;
     if (this.bloomPass) {
@@ -1172,9 +899,9 @@ export class IslandWorld {
 
     // Regenerate matching Day / Golden Sunset PMREM sky environment
     const oldEnv = this.envRT;
-    this.envRT = this.buildSkyEnvironment(pal);
+    this.envRT = buildCoastalEnvironment(this.renderer, pal);
     this.scene.environment = this.envRT.texture;
-    this.scene.environmentIntensity = pal.isDark ? 0.62 : 0.76;
+    this.scene.environmentIntensity = pal.isDark ? 0.65 : 0.8;
     oldEnv?.dispose();
 
     this.hemiLight.color.set(pal.hemiSky);
@@ -1182,28 +909,14 @@ export class IslandWorld {
     this.hemiLight.intensity = pal.hemiIntensity;
     this.keyLight.color.set(pal.keyColor);
     this.keyLight.intensity = pal.keyIntensity;
-    this.keyLight.position.set(...pal.sunDir);
+    this.keyLight.position.set(pal.sunDir[0], Math.max(7.0, pal.sunDir[1]), pal.sunDir[2]);
     this.fillLight.color.set(pal.fillColor);
     this.fillLight.intensity = pal.fillIntensity;
     this.rimLight.color.set(pal.rimColor);
     this.rimLight.intensity = pal.rimIntensity;
 
-    this.skyMat.uniforms.uZenith.value.set(pal.skyZenith);
-    this.skyMat.uniforms.uMid.value.set(pal.skyMid);
-    this.skyMat.uniforms.uHorizon.value.set(pal.skyHorizon);
-    this.skyMat.uniforms.uSunCol.value.set(pal.sunColor);
-    this.skyMat.uniforms.uSunDir.value.copy(sunDir);
-
-    this.oceanMat.uniforms.uDeep.value.set(pal.oceanDeep);
-    this.oceanMat.uniforms.uMid.value.set(pal.oceanMid);
-    this.oceanMat.uniforms.uShallow.value.set(pal.oceanShallow);
-    this.oceanMat.uniforms.uFoam.value.set(pal.oceanFoam);
-    this.oceanMat.uniforms.uSpec.value.set(pal.oceanSpecColor);
-    this.oceanMat.uniforms.uSkyZenith.value.set(pal.skyZenith);
-    this.oceanMat.uniforms.uSkyHorizon.value.set(pal.skyHorizon);
-    this.oceanMat.uniforms.uFog.value.set(pal.fogColor);
-    this.oceanMat.uniforms.uSunDir.value.copy(sunDir);
-    this.oceanMat.uniforms.uIsDark.value = pal.isDark ? 1.0 : 0.0;
+    this.sky.updatePalette(pal);
+    this.ocean.updatePalette(pal);
 
     if (this.waterfallUniforms) {
       this.waterfallUniforms.uColor.value.set(pal.oceanShallow);
@@ -1218,10 +931,12 @@ export class IslandWorld {
     this.selectedId = null;
     const aspect = this.camera.aspect || 1;
     const isPortrait = aspect < 0.85;
-    const camX = isPortrait ? 0.5 : 1.0;
-    const camY = isPortrait ? 15.8 : 11.4;
-    const camZ = isPortrait ? 19.6 : 15.2;
-    void this.controls.setLookAt(camX, camY, camZ, 0.0, 0.35, -1.2, !instant);
+    // Cinematic coastal vista framing ALL 4 islands below + sweeping sunlit sky, clouds & horizon above!
+    const camX = isPortrait ? 0.5 : 0.8;
+    const camY = isPortrait ? 8.2 : 4.85;
+    const camZ = isPortrait ? 21.5 : 17.6;
+    const lookY = isPortrait ? 0.8 : 0.9;
+    void this.controls.setLookAt(camX, camY, camZ, 0.0, lookY, -2.2, !instant);
   }
 
   public focusIsland(id: IslandId, playFeedback = true): void {
@@ -1397,10 +1112,10 @@ export class IslandWorld {
       return;
     }
 
-    const oceanHits = this.raycaster.intersectObject(this.oceanMesh, false);
+    const oceanHits = this.raycaster.intersectObject(this.ocean.mesh, false);
     if (oceanHits.length > 0) {
       const pt = oceanHits[0].point;
-      if (pt.length() < 32) {
+      if (pt.length() < 34) {
         this.addRipple(pt.x, pt.z, 1.0);
         soundEngine.waterPlop(0.94 + Math.random() * 0.16);
         if (this.selectedId !== null) {
@@ -1436,12 +1151,12 @@ export class IslandWorld {
       const isSelected = this.selectedId === rt.spec.id;
       rt.hoverAmount = THREE.MathUtils.lerp(rt.hoverAmount, isHovered ? 1 : 0, 1 - Math.exp(-12 * dt));
 
-      const restY = Math.sin(t * 1.0 + rt.phase) * 0.035 + rt.hoverAmount * 0.075 + (isSelected ? 0.03 : 0);
+      const restY = Math.sin(t * 1.0 + rt.phase) * 0.032 + rt.hoverAmount * 0.075 + (isSelected ? 0.03 : 0);
       rt.bobVel += ((restY - rt.bobY) * 24 - rt.bobVel * 5.4) * dt;
       rt.bobY += rt.bobVel * dt;
 
-      const restTiltX = Math.sin(t * 0.78 + rt.phase) * 0.009;
-      const restTiltZ = Math.cos(t * 0.68 + rt.phase) * 0.009;
+      const restTiltX = Math.sin(t * 0.78 + rt.phase) * 0.008;
+      const restTiltZ = Math.cos(t * 0.68 + rt.phase) * 0.008;
       rt.tiltVelX += ((restTiltX - rt.tiltX) * 20 - rt.tiltVelX * 4.8) * dt;
       rt.tiltVelZ += ((restTiltZ - rt.tiltZ) * 20 - rt.tiltVelZ * 4.8) * dt;
       rt.tiltX += rt.tiltVelX * dt;
@@ -1587,7 +1302,7 @@ export class IslandWorld {
       this.boatWakeAccum += dt;
       if (this.boatWakeAccum > 0.34) {
         this.boatWakeAccum = 0;
-        this.addRipple(nx, nz, 0.42);
+        this.addRipple(nx, nz, 0.44);
       }
     }
 
@@ -1600,27 +1315,19 @@ export class IslandWorld {
       }
     }
 
-    const bob = Math.sin(t * 2.1) * 0.036;
-    this.boatGroup.position.set(this.boatPos.x, 0.01 + bob + this.boatHopY, this.boatPos.z);
+    const bob = Math.sin(t * 2.1) * 0.04;
+    this.boatGroup.position.set(this.boatPos.x, 0.02 + bob + this.boatHopY, this.boatPos.z);
     this.boatGroup.rotation.y = this.boatYaw;
-    this.boatGroup.rotation.z = Math.sin(t * 1.75) * 0.065;
-    this.boatGroup.rotation.x = Math.cos(t * 1.4) * 0.04 - (this.boatProgress < 1 ? 0.07 : 0);
+    this.boatGroup.rotation.z = Math.sin(t * 1.75) * 0.068;
+    this.boatGroup.rotation.x = Math.cos(t * 1.4) * 0.042 - (this.boatProgress < 1 ? 0.07 : 0);
 
     // Gentle breeze sway on the billowing mainsail
     this.boatSailPivot.rotation.y = Math.sin(t * 1.35) * 0.14 + (this.boatProgress < 1 ? 0.16 : 0);
   }
 
-  private updateAtmosphere(dt: number): void {
+  private updateSeabirds(): void {
     const t = this.elapsed;
 
-    // Leisurely drifting coastal clouds
-    for (const c of this.clouds) {
-      c.mesh.position.x += c.speed * dt;
-      if (c.mesh.position.x > 26) c.mesh.position.x = -26;
-      c.mesh.position.y = c.baseY + Math.sin(t * 0.45 + c.phase) * 0.14;
-    }
-
-    // Gliding coastal seabirds with smooth banked turns & wingbeats
     for (const b of this.seabirds) {
       const a = t * b.speed + b.phase;
       const nx = b.center.x + Math.cos(a) * b.radiusX;
@@ -1631,9 +1338,8 @@ export class IslandWorld {
       const vz = Math.cos(a) * b.radiusZ;
       b.group.position.set(nx, ny, nz);
       b.group.rotation.y = Math.atan2(vx, vz);
-      b.group.rotation.z = -0.18; // gentle inward wing bank
+      b.group.rotation.z = -0.18;
 
-      // Alternating soaring glides and gentle coastal wing flaps
       const glideWave = Math.sin(t * 0.8 + b.phase);
       const flapAmp = glideWave > 0 ? 0.48 : 0.12;
       const flap = Math.sin(t * b.flapRate + b.phase * 3.0) * flapAmp + 0.08;
@@ -1675,14 +1381,15 @@ export class IslandWorld {
     this.elapsed += dt;
 
     this.controls.update(dt);
-    this.oceanMat.uniforms.uTime.value = this.elapsed;
+    this.sky.uniforms.uTime.value = this.elapsed;
+    this.ocean.uniforms.uTime.value = this.elapsed;
     if (this.waterfallUniforms) {
       this.waterfallUniforms.uTime.value = this.elapsed;
     }
 
     this.updateIslands(dt);
     this.updateSailboat(dt);
-    this.updateAtmosphere(dt);
+    this.updateSeabirds();
 
     if (this.composer) {
       this.composer.render();
@@ -1697,6 +1404,9 @@ export class IslandWorld {
     this.controls.dispose();
     this.composer?.dispose();
     this.envRT?.dispose();
+    this.sky.dispose();
+    this.ocean.dispose();
+    this.bathymetryTex.dispose();
     this.textures.dispose();
     this.renderer.dispose();
   }
