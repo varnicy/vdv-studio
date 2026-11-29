@@ -40,7 +40,7 @@ export class SlingshotMode implements TactileMode {
   private dockRingMat!: THREE.MeshBasicMaterial;
   private capMat!: THREE.MeshPhysicalMaterial;
   private bandMat!: THREE.MeshStandardMaterial;
-  private currentTheme: ThemeId = 'carbon';
+  private currentTheme: ThemeId = 'concrete';
 
   // Slingshot striker & elastic visuals
   private strikerMesh!: THREE.Mesh;

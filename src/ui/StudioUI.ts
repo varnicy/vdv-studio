@@ -1,6 +1,4 @@
 import {
-  PALETTE_ORDER,
-  STUDIO_PALETTES,
   getPalette,
   type ThemeId,
 } from '../data/palettes';
@@ -39,7 +37,7 @@ export class StudioUI {
   private sheetOpen = false;
   private selectedProjectId: string | null = null;
   private messageSubmitted = false;
-  private currentTheme: ThemeId = 'carbon';
+  private currentTheme: ThemeId = 'concrete';
   private lastActionsKey = '';
   private lastOverlayKey = '';
 
@@ -94,7 +92,7 @@ export class StudioUI {
             <button class="nav-link-btn" data-sheet="about">ABOUT</button>
             <button class="nav-link-btn accent-btn" data-sheet="contact">CONTACT</button>
           </div>
-          <button class="tactile-btn icon-switch" id="theme-toggle-btn" title="Cycle Studio Color Palette">
+          <button class="tactile-btn icon-switch" id="theme-toggle-btn" title="Toggle Concrete Light / Carbon Dark">
             <span class="palette-dot" style="background:${pal.accent};"></span>${pal.shortLabel}
           </button>
           <button class="tactile-btn icon-switch" id="shader-toggle-btn" title="Cycle Render Style (CLEAN / DIORAMA / LO-FI / CEL)">
@@ -237,7 +235,7 @@ export class StudioUI {
     this.themeBtn.innerHTML = `<span class="palette-dot" style="background:${pal.accent};"></span>${pal.shortLabel}`;
     this.renderSheetContent();
     if (announce) {
-      this.showToast(`PALETTE: ${pal.name.toUpperCase()} — ${pal.vibe}`, 'default');
+      this.showToast(`MODE: ${pal.name.toUpperCase()}`, 'default');
     }
   }
 
@@ -529,30 +527,6 @@ export class StudioUI {
               </div>
             `,
           ).join('')}
-        </div>
-
-        <div class="palette-picker-block">
-          <div class="field-label">STUDIO PALETTE PREVIEW</div>
-          <div class="palette-picker-grid">
-            ${PALETTE_ORDER.map((id) => {
-              const p = STUDIO_PALETTES[id];
-              const active = id === this.currentTheme;
-              return `
-                <button type="button" class="palette-option ${active ? 'active' : ''}" data-pick-theme="${id}">
-                  <span class="palette-swatches">
-                    <span style="background:${p.bg};"></span>
-                    <span style="background:${p.ink};"></span>
-                    <span style="background:${p.accent};"></span>
-                    <span style="background:${p.swatches[1]};"></span>
-                  </span>
-                  <span class="palette-meta">
-                    <strong>${p.name}</strong>
-                    <span>${p.isDark ? 'Dark' : 'Light'}</span>
-                  </span>
-                </button>
-              `;
-            }).join('')}
-          </div>
         </div>
       </section>
 

@@ -76,7 +76,7 @@ export class DeskMode implements TactileMode {
   private deskScattered = false;
   private noteIndex = 0;
   private interactionCount = 0;
-  private activeAccent = '#2BE06E';
+  private activeAccent = '#1FD458';
 
   public getCameraPreset(aspect: number): { pos: THREE.Vector3; lookAt: THREE.Vector3 } {
     const narrow = aspect < 0.9 ? 1.55 : aspect < 1.25 ? 1.22 : 1.0;

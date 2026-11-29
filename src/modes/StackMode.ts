@@ -42,7 +42,7 @@ export class StackMode implements TactileMode {
   private world!: CANNON.World;
   private physMat!: CANNON.Material;
   private floorMat!: THREE.MeshStandardMaterial;
-  private currentTheme: ThemeId = 'carbon';
+  private currentTheme: ThemeId = 'concrete';
 
   private tower: PlacedSlab[] = [];
   private fallingCuts: FallingCut[] = [];
@@ -53,7 +53,7 @@ export class StackMode implements TactileMode {
   private activePos = 0;
   private activeDir = 1;
   private activeSpeed = 3.2;
-  private activeColor = '#2BE06E';
+  private activeColor = '#1FD458';
 
   private score = 0;
   private bestScore = 0;
