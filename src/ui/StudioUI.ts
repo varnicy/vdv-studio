@@ -1,10 +1,15 @@
 import {
-  CAPABILITIES,
-  MANIFESTO_PRINCIPLES,
+  PALETTE_ORDER,
+  STUDIO_PALETTES,
+  getPalette,
+  type ThemeId,
+} from '../data/palettes';
+import {
   PROJECTS,
+  STUDIO_PLATFORMS,
+  STUDIO_PRINCIPLES,
   type ModeId,
   type ProjectItem,
-  type ThemeId,
 } from '../data/studioData';
 import { soundEngine } from '../audio/soundEngine';
 import {
@@ -13,18 +18,18 @@ import {
   type ShaderPreset,
 } from '../engine/SceneManager';
 
-export type SheetSection = 'work' | 'studio' | 'contact';
+export type SheetSection = 'games' | 'about' | 'contact';
 
 export interface StudioUICallbacks {
   onSelectMode: (mode: ModeId) => void;
   onModeAction: (action: string) => void;
   onToggleTheme: () => ThemeId;
+  onSelectTheme: (theme: ThemeId) => ThemeId;
   onCycleShader: () => ShaderPreset;
   onSheetToggle: (open: boolean) => void;
 }
 
-const SCOPE_OPTIONS = ['Brand System', 'WebGL / 3D Site', 'Product UI', 'Creative Direction', 'Launch Microsite'];
-const BUDGET_OPTIONS = ['$25K–$50K', '$50K–$100K', '$100K+', 'Surprise Us'];
+const CONTACT_EMAIL = 'business@vdvgamestudio.com';
 
 export class StudioUI {
   private root: HTMLElement;
@@ -33,10 +38,8 @@ export class StudioUI {
   private activeMode: ModeId = 'desk';
   private sheetOpen = false;
   private selectedProjectId: string | null = null;
-  private selectedScopes = new Set<string>(['WebGL / 3D Site']);
-  private selectedBudget = '$50K–$100K';
-  private briefSubmitted = false;
-  private currentTheme: ThemeId = 'bone';
+  private messageSubmitted = false;
+  private currentTheme: ThemeId = 'fieldwork';
   private lastActionsKey = '';
   private lastOverlayKey = '';
 
@@ -62,12 +65,14 @@ export class StudioUI {
   }
 
   private renderShell(): void {
+    const pal = getPalette(this.currentTheme);
+
     this.root.innerHTML = `
       <header class="vdv-header">
         <div class="header-left">
-          <button class="brand-mark" id="vdv-brand-btn" title="Return to VDV Tactile Desk">
-            <span class="brand-logo">VDV<sup>®</sup></span>
-            <span class="brand-tag">UNREASONABLY GOOD TASTE</span>
+          <button class="brand-mark" id="vdv-brand-btn" title="Return to VDV Workbench">
+            <span class="brand-logo">VDV</span>
+            <span class="brand-tag">GAME STUDIO</span>
           </button>
         </div>
 
@@ -81,41 +86,35 @@ export class StudioUI {
           <button class="mode-tab" data-mode="stack">
             <span class="led"></span>03 STACK
           </button>
-          <button class="mode-tab" data-mode="detect">
-            <span class="led"></span>04 DETECT
-          </button>
-          <button class="mode-tab" data-mode="jianzhan">
-            <span class="led"></span>05 JIANZHAN
-          </button>
         </nav>
 
         <div class="header-right">
           <div class="nav-pill-group">
-            <button class="nav-link-btn" data-sheet="work">WORK</button>
-            <button class="nav-link-btn" data-sheet="studio">STUDIO</button>
-            <button class="nav-link-btn accent-btn" data-sheet="contact">HIRE US</button>
+            <button class="nav-link-btn" data-sheet="games">GAMES</button>
+            <button class="nav-link-btn" data-sheet="about">ABOUT</button>
+            <button class="nav-link-btn accent-btn" data-sheet="contact">CONTACT</button>
           </div>
-          <button class="tactile-btn icon-switch" id="shader-toggle-btn" title="Cycle Style (DIORAMA / LO-FI / CEL / CLEAN)">
-            FX: DIORAMA
+          <button class="tactile-btn icon-switch" id="theme-toggle-btn" title="Cycle Studio Color Palette">
+            <span class="palette-dot" style="background:${pal.accent};"></span>${pal.shortLabel}
           </button>
-          <button class="tactile-btn icon-switch" id="theme-toggle-btn" title="Switch Studio Material Finish">
-            BONE
+          <button class="tactile-btn icon-switch" id="shader-toggle-btn" title="Cycle Render Style (CLEAN / DIORAMA / LO-FI / CEL)">
+            FX: CLEAN
           </button>
-          <button class="tactile-btn icon-switch" id="sound-toggle-btn" title="Toggle Tactile Sound">
+          <button class="tactile-btn icon-switch" id="sound-toggle-btn" title="Toggle Sound Effects">
             <span class="led green"></span>SFX
           </button>
         </div>
       </header>
 
       <section class="hero-corner" id="hero-corner">
-        <div class="hero-eyebrow"><span class="led on"></span>VDV STUDIO // INTERACTIVE EDITION</div>
-        <h1 class="hero-headline">Digital craft you actually want to touch.</h1>
+        <div class="hero-eyebrow"><span class="led on"></span>VDV GAME STUDIO // STEAM &amp; MOBILE</div>
+        <h1 class="hero-headline">Small games built to feel good in your hands.</h1>
         <p class="hero-sub">
-          An opinionated design &amp; WebGL studio. Fling the monogram, click a cartridge, or test all three tactile prototypes.
+          An independent studio making original games for Steam and mobile. Toss the letters, click a cartridge, or try a prototype.
         </p>
         <div class="hero-cta-row">
-          <button class="tactile-btn ink" id="open-site-cta">STUDIO SITE ↗</button>
-          <button class="tactile-btn" id="jump-stack-cta">TEST YOUR TASTE</button>
+          <button class="tactile-btn ink" id="open-site-cta">GAMES &amp; INFO ↗</button>
+          <button class="tactile-btn" id="jump-stack-cta">PLAY STACK</button>
         </div>
       </section>
 
@@ -128,11 +127,11 @@ export class StudioUI {
       </footer>
 
       <div class="sheet-backdrop" id="sheet-backdrop"></div>
-      <aside class="studio-sheet" id="studio-sheet" aria-label="VDV Studio Website">
+      <aside class="studio-sheet" id="studio-sheet" aria-label="VDV Game Studio">
         <div class="sheet-topbar">
           <div class="sheet-tabs">
-            <button class="tactile-btn" data-jump="sec-work">01 WORK</button>
-            <button class="tactile-btn" data-jump="sec-studio">02 STUDIO</button>
+            <button class="tactile-btn" data-jump="sec-games">01 GAMES</button>
+            <button class="tactile-btn" data-jump="sec-about">02 ABOUT</button>
             <button class="tactile-btn" data-jump="sec-contact">03 CONTACT</button>
           </div>
           <button class="tactile-btn primary" id="sheet-close-btn">× BACK TO 3D</button>
@@ -185,7 +184,7 @@ export class StudioUI {
     this.root.querySelector('#open-site-cta')?.addEventListener('click', () => {
       soundEngine.unlock();
       soundEngine.thock(1.08);
-      this.openSheet('work');
+      this.openSheet('games');
     });
 
     this.root.querySelector('#jump-stack-cta')?.addEventListener('click', () => {
@@ -200,15 +199,13 @@ export class StudioUI {
       soundEngine.thock(1.14);
       const next = this.callbacks.onCycleShader();
       this.shaderBtn.textContent = `FX: ${SHADER_PRESET_LABELS[next]}`;
-      this.showToast(`SHADER: ${SHADER_PRESET_LABELS[next]}`, 'default');
+      this.showToast(`STYLE: ${SHADER_PRESET_LABELS[next]}`, 'default');
     });
 
     this.themeBtn.addEventListener('click', () => {
       soundEngine.unlock();
-      soundEngine.thock(0.9);
-      this.currentTheme = this.callbacks.onToggleTheme();
-      document.body.dataset.theme = this.currentTheme;
-      this.themeBtn.textContent = this.currentTheme === 'bone' ? 'BONE' : 'DARK';
+      soundEngine.thock(0.92);
+      this.applyThemeUI(this.callbacks.onToggleTheme(), true);
     });
 
     this.soundBtn.addEventListener('click', () => {
@@ -231,6 +228,17 @@ export class StudioUI {
     });
 
     this.renderSheetContent();
+  }
+
+  private applyThemeUI(theme: ThemeId, announce = false): void {
+    this.currentTheme = theme;
+    const pal = getPalette(theme);
+    document.body.dataset.theme = theme;
+    this.themeBtn.innerHTML = `<span class="palette-dot" style="background:${pal.accent};"></span>${pal.shortLabel}`;
+    this.renderSheetContent();
+    if (announce) {
+      this.showToast(`PALETTE: ${pal.name.toUpperCase()} — ${pal.vibe}`, 'default');
+    }
   }
 
   private bindGlobalKeys(): void {
@@ -323,7 +331,6 @@ export class StudioUI {
       });
     }
 
-    // Mode game-over / stage-fail overlay (only re-render when changed so clicks never drop)
     const overlayKey = JSON.stringify(hud.overlay ?? null);
     if (overlayKey !== this.lastOverlayKey) {
       this.lastOverlayKey = overlayKey;
@@ -341,7 +348,7 @@ export class StudioUI {
             <p class="scorecard-body">${hud.overlay.body}</p>
             <div class="scorecard-actions">
               <button class="tactile-btn primary" id="overlay-cta">${hud.overlay.ctaLabel}</button>
-              <button class="tactile-btn" id="overlay-hire">HIRE BETTER TASTE ↗</button>
+              <button class="tactile-btn" id="overlay-desk">BACK TO DESK</button>
             </div>
           </div>
         `;
@@ -349,9 +356,10 @@ export class StudioUI {
           soundEngine.thock(1.12);
           this.callbacks.onModeAction(hud.overlay!.ctaAction);
         });
-        this.overlayEl.querySelector('#overlay-hire')?.addEventListener('click', () => {
-          soundEngine.thock(1.05);
-          this.openSheet('contact');
+        this.overlayEl.querySelector('#overlay-desk')?.addEventListener('click', () => {
+          soundEngine.thock(1.0);
+          this.setActiveMode('desk');
+          this.callbacks.onSelectMode('desk');
         });
       } else {
         this.overlayEl.classList.add('hidden');
@@ -381,7 +389,7 @@ export class StudioUI {
   public openProject(projectId: string): void {
     this.selectedProjectId = projectId;
     this.renderSheetContent();
-    this.openSheet('work');
+    this.openSheet('games');
   }
 
   public openSheet(section: SheetSection): void {
@@ -391,7 +399,7 @@ export class StudioUI {
     this.heroCorner.classList.add('hidden');
     this.callbacks.onSheetToggle(true);
 
-    const targetId = section === 'work' ? 'sec-work' : section === 'studio' ? 'sec-studio' : 'sec-contact';
+    const targetId = section === 'games' ? 'sec-games' : section === 'about' ? 'sec-about' : 'sec-contact';
     window.setTimeout(() => {
       const target = this.sheetBody.querySelector(`#${targetId}`);
       target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -408,23 +416,34 @@ export class StudioUI {
   }
 
   private renderProjectDetail(proj: ProjectItem): string {
+    const pal = getPalette(this.currentTheme);
+    const swatchColor = pal.swatches[proj.swatchIndex];
+    const swatchInk = pal.swatchInks[proj.swatchIndex];
+
     return `
       <div class="project-detail">
-        <div class="detail-banner" style="background:${proj.color};color:${proj.inkColor};">
-          <span>CARTRIDGE ${proj.code} // ${proj.client.toUpperCase()}</span>
-          <span>${proj.year}</span>
+        <div class="detail-banner" style="background:${swatchColor};color:${swatchInk};">
+          <span>CARTRIDGE ${proj.code} // ${proj.platform.toUpperCase()}</span>
+          <span>${proj.status.toUpperCase()}</span>
         </div>
-        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:8px;">
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:8px;flex-wrap:wrap;">
           <div>
-            <h3 style="margin:0 0 4px;font-size:28px;letter-spacing:-0.03em;">${proj.title}</h3>
+            <h3 style="margin:0 0 4px;font-size:26px;letter-spacing:-0.03em;">${proj.title}</h3>
             <div style="font-family:var(--font-mono);font-size:11px;color:var(--ink-muted);">${proj.category}</div>
           </div>
-          <button class="tactile-btn" id="close-detail-btn">ALL WORK</button>
+          <div style="display:flex;gap:8px;">
+            ${
+              proj.playableMode
+                ? `<button class="tactile-btn primary" data-launch-mode="${proj.playableMode}">PLAY NOW →</button>`
+                : ''
+            }
+            <button class="tactile-btn" id="close-detail-btn">ALL GAMES</button>
+          </div>
         </div>
-        <p style="font-size:15.5px;font-weight:500;line-height:1.45;margin:12px 0 8px;">${proj.tagline}</p>
+        <p style="font-size:15px;font-weight:500;line-height:1.45;margin:12px 0 8px;">${proj.tagline}</p>
         <p style="font-size:14px;line-height:1.6;color:var(--ink-muted);margin:0;">${proj.summary}</p>
         <div class="detail-metrics">
-          ${proj.metrics
+          ${proj.details
             .map(
               (m) => `
                 <div class="detail-metric-box">
@@ -436,59 +455,61 @@ export class StudioUI {
             .join('')}
         </div>
         <div class="tag-row">
-          ${proj.disciplines.map((d) => `<span class="tag-pill">${d}</span>`).join('')}
+          ${proj.tags.map((d) => `<span class="tag-pill">${d}</span>`).join('')}
         </div>
         <div class="vdv-footnote">
-          <strong>VDV FOOTNOTE:</strong> ${proj.vdvNote}
+          <strong>NOTE:</strong> ${proj.note}
         </div>
       </div>
     `;
   }
 
   private renderSheetContent(): void {
+    const pal = getPalette(this.currentTheme);
     const activeProject = this.selectedProjectId
       ? PROJECTS.find((p) => p.id === this.selectedProjectId) ?? null
       : null;
 
     this.sheetBody.innerHTML = `
-      <section class="sheet-section" id="sec-work">
-        <div class="section-kicker">01 / SELECTED WORK</div>
-        <h2 class="section-heading">Built to be poked, bent, and remembered.</h2>
+      <section class="sheet-section" id="sec-games">
+        <div class="section-kicker">01 / GAMES &amp; PROTOTYPES</div>
+        <h2 class="section-heading">Original games for Steam &amp; mobile.</h2>
         <p class="section-lead">
-          Four recent shipments from the VDV workbench. Every cartridge on the 3D desk corresponds to a real-world obsession with physical feel.
+          Everything we build at VDV is an in-house project—from full-length PC releases in development to small playable prototypes on this desk.
         </p>
 
         ${activeProject ? this.renderProjectDetail(activeProject) : ''}
 
         <div class="work-grid">
-          ${PROJECTS.map(
-            (p) => `
+          ${PROJECTS.map((p) => {
+            const swatch = pal.swatches[p.swatchIndex];
+            return `
               <button class="project-card" data-project-id="${p.id}">
-                <div class="project-swatch" style="background:${p.color};"></div>
+                <div class="project-swatch" style="background:${swatch};"></div>
                 <div class="project-card-top">
-                  <span>${p.code} // ${p.client}</span>
-                  <span>${p.year} ↗</span>
+                  <span>${p.code} // ${p.platform}</span>
+                  <span>${p.status} ↗</span>
                 </div>
                 <h3>${p.title}</h3>
                 <p>${p.tagline}</p>
                 <div class="tag-row">
-                  ${p.disciplines.slice(0, 3).map((d) => `<span class="tag-pill">${d}</span>`).join('')}
+                  ${p.tags.slice(0, 3).map((d) => `<span class="tag-pill">${d}</span>`).join('')}
                 </div>
               </button>
-            `,
-          ).join('')}
+            `;
+          }).join('')}
         </div>
       </section>
 
-      <section class="sheet-section" id="sec-studio">
-        <div class="section-kicker">02 / STUDIO &amp; MANIFESTO</div>
-        <h2 class="section-heading">We don’t do safe. Safe is invisible.</h2>
+      <section class="sheet-section" id="sec-about">
+        <div class="section-kicker">02 / ABOUT VDV</div>
+        <h2 class="section-heading">Independent games, built from scratch.</h2>
         <p class="section-lead">
-          VDV is a small, dangerously opinionated design and creative engineering studio. We treat websites, brand worlds, and interfaces like milled industrial objects—calibrated down to the click.
+          VDV Game Studio is a small independent studio focused on making original games for Steam and mobile. We care about responsive controls, clear visual identity, and shipping things that feel great to play.
         </p>
 
         <div class="manifesto-grid">
-          ${MANIFESTO_PRINCIPLES.map(
+          ${STUDIO_PRINCIPLES.map(
             (m) => `
               <div class="manifesto-card">
                 <div class="manifesto-num">${m.num}</div>
@@ -500,7 +521,7 @@ export class StudioUI {
         </div>
 
         <div class="cap-grid">
-          ${CAPABILITIES.map(
+          ${STUDIO_PLATFORMS.map(
             (c) => `
               <div class="cap-col">
                 <h4>${c.title}</h4>
@@ -510,89 +531,72 @@ export class StudioUI {
           ).join('')}
         </div>
 
-        <div class="studio-stats-strip">
-          <div class="stat-item">
-            <strong>99.8%</strong>
-            <span>TASTE CALIBRATION (0.2% HUMILITY)</span>
-          </div>
-          <div class="stat-item">
-            <strong>60 FPS</strong>
-            <span>NON-NEGOTIABLE FLOOR</span>
-          </div>
-          <div class="stat-item">
-            <strong>00</strong>
-            <span>GENERIC TEMPLATES SHIPPED</span>
+        <div class="palette-picker-block">
+          <div class="field-label">STUDIO PALETTE PREVIEW</div>
+          <div class="palette-picker-grid">
+            ${PALETTE_ORDER.map((id) => {
+              const p = STUDIO_PALETTES[id];
+              const active = id === this.currentTheme;
+              return `
+                <button type="button" class="palette-option ${active ? 'active' : ''}" data-pick-theme="${id}">
+                  <span class="palette-swatches">
+                    <span style="background:${p.bg};"></span>
+                    <span style="background:${p.ink};"></span>
+                    <span style="background:${p.accent};"></span>
+                    <span style="background:${p.swatches[1]};"></span>
+                  </span>
+                  <span class="palette-meta">
+                    <strong>${p.name}</strong>
+                    <span>${p.isDark ? 'Dark' : 'Light'}</span>
+                  </span>
+                </button>
+              `;
+            }).join('')}
           </div>
         </div>
       </section>
 
       <section class="sheet-section" id="sec-contact">
-        <div class="section-kicker">03 / COMMISSION VDV</div>
-        <h2 class="section-heading">Bring us something ambitious.</h2>
+        <div class="section-kicker">03 / CONTACT</div>
+        <h2 class="section-heading">Say hello.</h2>
         <p class="section-lead">
-          Currently booking select Q1–Q2 launches. If you want safe corporate wallpaper, there are 40,000 other agencies. If you want people texting your link to their friends, talk to us.
+          Interested in future Steam playtests, press coverage, or just want to reach out? Send a note below or email directly.
         </p>
 
         <div class="brief-box">
           ${
-            this.briefSubmitted
+            this.messageSubmitted
               ? `
                 <div class="brief-receipt">
-                  <div class="section-kicker" style="color:var(--mint);">TRANSMISSION LOCKED</div>
-                  <h3 style="margin:0 0 8px;font-size:22px;">Brief received. Good instincts already.</h3>
+                  <div class="section-kicker" style="color:var(--mint);">MESSAGE NOTED</div>
+                  <h3 style="margin:0 0 8px;font-size:21px;">Thanks for reaching out.</h3>
                   <p style="margin:0 0 16px;font-size:14px;color:var(--ink-muted);line-height:1.55;">
-                    We read every inquiry directly—no account managers, no 45-minute discovery decks. Expect a sharp reply within 24 hours.
+                    For a direct reply right away, you can also email us at <strong>${CONTACT_EMAIL}</strong>.
                   </p>
-                  <button class="tactile-btn" id="reset-brief-btn">SEND ANOTHER BRIEF</button>
+                  <button class="tactile-btn" id="reset-brief-btn">SEND ANOTHER NOTE</button>
                 </div>
               `
               : `
                 <form id="vdv-brief-form">
-                  <div class="field-group">
-                    <span class="field-label">WHAT ARE WE MAKING?</span>
-                    <div class="chip-grid">
-                      ${SCOPE_OPTIONS.map(
-                        (s) => `
-                          <button type="button" class="tactile-btn ${this.selectedScopes.has(s) ? 'is-active' : ''}" data-scope="${s}">
-                            ${s}
-                          </button>
-                        `,
-                      ).join('')}
-                    </div>
-                  </div>
-
-                  <div class="field-group">
-                    <span class="field-label">ESTIMATED BUDGET</span>
-                    <div class="chip-grid">
-                      ${BUDGET_OPTIONS.map(
-                        (b) => `
-                          <button type="button" class="tactile-btn ${this.selectedBudget === b ? 'is-active' : ''}" data-budget="${b}">
-                            ${b}
-                          </button>
-                        `,
-                      ).join('')}
-                    </div>
-                  </div>
-
                   <div class="field-group form-row-2">
                     <div>
                       <label class="field-label" for="brief-name">YOUR NAME</label>
-                      <input class="tactile-input" id="brief-name" required placeholder="Alex Mercer" />
+                      <input class="tactile-input" id="brief-name" required placeholder="Your name" />
                     </div>
                     <div>
-                      <label class="field-label" for="brief-email">WORK EMAIL</label>
-                      <input class="tactile-input" id="brief-email" type="email" required placeholder="alex@brand.com" />
+                      <label class="field-label" for="brief-email">EMAIL</label>
+                      <input class="tactile-input" id="brief-email" type="email" required placeholder="you@example.com" />
                     </div>
                   </div>
 
                   <div class="field-group">
-                    <label class="field-label" for="brief-notes">THE SHORT VERSION</label>
-                    <textarea class="tactile-textarea" id="brief-notes" required placeholder="What are you launching, why does it matter, and when do you want to make everyone else nervous?"></textarea>
+                    <label class="field-label" for="brief-notes">MESSAGE</label>
+                    <textarea class="tactile-textarea" id="brief-notes" required placeholder="Playtest interest, press inquiry, or just saying hi..."></textarea>
                   </div>
 
                   <div class="contact-footer">
-                    <button type="button" class="tactile-btn" id="copy-email-btn">COPY HELLO@VDV.STUDIO</button>
-                    <button type="submit" class="tactile-btn primary">DISPATCH BRIEF →</button>
+                    <button type="button" class="tactile-btn" id="copy-email-btn">COPY ${CONTACT_EMAIL.toUpperCase()}</button>
+                    <button type="submit" class="tactile-btn primary">SEND NOTE →</button>
                   </div>
                 </form>
               `
@@ -610,7 +614,17 @@ export class StudioUI {
         soundEngine.thock(1.1);
         this.selectedProjectId = btn.dataset.projectId!;
         this.renderSheetContent();
-        this.sheetBody.querySelector('#sec-work')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        this.sheetBody.querySelector('#sec-games')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    });
+
+    this.sheetBody.querySelectorAll<HTMLButtonElement>('[data-launch-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        soundEngine.thock(1.14);
+        const mode = btn.dataset.launchMode as ModeId;
+        this.closeSheet();
+        this.setActiveMode(mode);
+        this.callbacks.onSelectMode(mode);
       });
     });
 
@@ -620,50 +634,36 @@ export class StudioUI {
       this.renderSheetContent();
     });
 
-    this.sheetBody.querySelectorAll<HTMLButtonElement>('[data-scope]').forEach((btn) => {
+    this.sheetBody.querySelectorAll<HTMLButtonElement>('[data-pick-theme]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        soundEngine.thock(1.12);
-        const val = btn.dataset.scope!;
-        if (this.selectedScopes.has(val)) {
-          this.selectedScopes.delete(val);
-        } else {
-          this.selectedScopes.add(val);
-        }
-        btn.classList.toggle('is-active', this.selectedScopes.has(val));
-      });
-    });
-
-    this.sheetBody.querySelectorAll<HTMLButtonElement>('[data-budget]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        soundEngine.thock(1.06);
-        this.selectedBudget = btn.dataset.budget!;
-        this.sheetBody.querySelectorAll<HTMLButtonElement>('[data-budget]').forEach((other) => {
-          other.classList.toggle('is-active', other.dataset.budget === this.selectedBudget);
-        });
+        soundEngine.unlock();
+        soundEngine.thock(1.0);
+        const id = btn.dataset.pickTheme as ThemeId;
+        this.applyThemeUI(this.callbacks.onSelectTheme(id), true);
       });
     });
 
     this.sheetBody.querySelector('#copy-email-btn')?.addEventListener('click', async () => {
       soundEngine.thock(1.15);
       try {
-        await navigator.clipboard.writeText('hello@vdv.studio');
-        this.showToast('Copied hello@vdv.studio to clipboard.', 'accent');
+        await navigator.clipboard.writeText(CONTACT_EMAIL);
+        this.showToast(`Copied ${CONTACT_EMAIL} to clipboard.`, 'accent');
       } catch {
-        this.showToast('Direct line: hello@vdv.studio', 'default');
+        this.showToast(`Email: ${CONTACT_EMAIL}`, 'default');
       }
     });
 
     this.sheetBody.querySelector('#vdv-brief-form')?.addEventListener('submit', (e) => {
       e.preventDefault();
       soundEngine.stageClear();
-      this.briefSubmitted = true;
+      this.messageSubmitted = true;
       this.renderSheetContent();
-      this.showToast('Brief dispatched to VDV.', 'accent');
+      this.showToast('Message received.', 'accent');
     });
 
     this.sheetBody.querySelector('#reset-brief-btn')?.addEventListener('click', () => {
       soundEngine.thock(1.0);
-      this.briefSubmitted = false;
+      this.messageSubmitted = false;
       this.renderSheetContent();
     });
   }

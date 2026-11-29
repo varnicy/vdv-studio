@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { ThemeId } from '../data/studioData';
+import { getPalette, type ThemeId } from '../data/palettes';
 import type { AtmosphereMood } from './SceneManager';
 import { applyPixelCelShading, createRoundedBox, createTactileMaterial } from './materials';
 import { PixelPlanarReflection } from './PixelReflector';
@@ -947,7 +947,7 @@ export class CourtyardScene {
   }
 
   public setThemeAndMood(theme: ThemeId, mood: AtmosphereMood): void {
-    const isBone = theme === 'bone';
+    const isLight = !getPalette(theme).isDark;
     if (mood === 'kiln') {
       this.targetMoodTint.set('#C98862');
       if (this.lanternLight) this.lanternLight.intensity = 3.8;
@@ -955,8 +955,8 @@ export class CourtyardScene {
       this.targetMoodTint.set('#96B0AC');
       if (this.lanternLight) this.lanternLight.intensity = 3.4;
     } else {
-      this.targetMoodTint.set(isBone ? '#E2EBE4' : '#96B2B0');
-      if (this.lanternLight) this.lanternLight.intensity = isBone ? 3.0 : 3.6;
+      this.targetMoodTint.set(isLight ? '#E2EBE4' : '#96B2B0');
+      if (this.lanternLight) this.lanternLight.intensity = isLight ? 3.0 : 3.6;
     }
   }
 

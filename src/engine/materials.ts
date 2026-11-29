@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import type { ThemeId } from '../data/studioData';
+import { getPalette, type ThemeId } from '../data/palettes';
 import { IS_MOBILE_OR_TOUCH } from './perf';
 
 let cachedMicroGrain: THREE.CanvasTexture | null = null;
@@ -110,18 +110,18 @@ export function getPlinthGridTexture(theme: ThemeId, maxAnisotropy = 4): THREE.C
   const existing = plinthTextureCache.get(theme);
   if (existing) return existing;
 
+  const pal = getPalette(theme);
   const size = 1024;
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext('2d')!;
 
-  const isBone = theme === 'bone';
-  ctx.fillStyle = isBone ? '#EAE4DA' : '#19191B';
+  ctx.fillStyle = pal.plinthTop;
   ctx.fillRect(0, 0, size, size);
 
   // Subtle paper/stone mottling
-  ctx.fillStyle = isBone ? 'rgba(20,20,19,0.018)' : 'rgba(255,255,255,0.018)';
+  ctx.fillStyle = pal.isDark ? 'rgba(255,255,255,0.018)' : 'rgba(20,20,19,0.018)';
   for (let i = 0; i < 4200; i++) {
     const x = (i * 197) % size;
     const y = (i * 353) % size;
@@ -130,7 +130,7 @@ export function getPlinthGridTexture(theme: ThemeId, maxAnisotropy = 4): THREE.C
 
   // Fine technical grid lines
   const step = 64;
-  ctx.strokeStyle = isBone ? 'rgba(20, 20, 19, 0.075)' : 'rgba(255, 255, 255, 0.065)';
+  ctx.strokeStyle = pal.plinthGridLine;
   ctx.lineWidth = 1;
   ctx.beginPath();
   for (let p = 0; p <= size; p += step) {
@@ -142,7 +142,7 @@ export function getPlinthGridTexture(theme: ThemeId, maxAnisotropy = 4): THREE.C
   ctx.stroke();
 
   // Registration crosshairs at major intersections
-  ctx.strokeStyle = isBone ? 'rgba(20, 20, 19, 0.22)' : 'rgba(255, 255, 255, 0.2)';
+  ctx.strokeStyle = pal.plinthCrosshair;
   ctx.lineWidth = 1.5;
   for (let x = step * 2; x < size; x += step * 4) {
     for (let y = step * 2; y < size; y += step * 4) {
@@ -156,22 +156,22 @@ export function getPlinthGridTexture(theme: ThemeId, maxAnisotropy = 4): THREE.C
   }
 
   // Outer perimeter architectural frame
-  ctx.strokeStyle = isBone ? 'rgba(20, 20, 19, 0.24)' : 'rgba(255, 255, 255, 0.18)';
+  ctx.strokeStyle = pal.plinthCrosshair;
   ctx.lineWidth = 2;
   ctx.strokeRect(24, 24, size - 48, size - 48);
 
-  // Subtle industrial stencil legends
-  ctx.fillStyle = isBone ? 'rgba(20, 20, 19, 0.34)' : 'rgba(255, 255, 255, 0.32)';
+  // Clean grounded workbench legends
+  ctx.fillStyle = pal.plinthText;
   ctx.font = '600 18px "JetBrains Mono", monospace';
-  ctx.fillText('VDV // TACTILE CALIBRATION DECK 01', 42, 54);
-  ctx.fillText('TOLERANCE: ±0.001 TASTE', 42, size - 38);
+  ctx.fillText('VDV GAME STUDIO // WORKBENCH 01', 42, 54);
+  ctx.fillText('STEAM & MOBILE — IN DEVELOPMENT', 42, size - 38);
   ctx.textAlign = 'right';
-  ctx.fillText('GRID 1:1 — TOUCH EVERYTHING', size - 42, size - 38);
-  ctx.fillText('ZURICH / EVERYWHERE', size - 42, 54);
+  ctx.fillText('GRID 1:1 — DRAG OR TAP', size - 42, size - 38);
+  ctx.fillText('VDVGAMESTUDIO.COM', size - 74, 54);
 
-  // Small vermilion calibration mark
-  ctx.fillStyle = '#FF4200';
-  ctx.fillRect(size - 62, 42, 12, 12);
+  // Small palette accent calibration mark
+  ctx.fillStyle = pal.accent;
+  ctx.fillRect(size - 56, 42, 12, 12);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;

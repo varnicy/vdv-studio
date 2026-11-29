@@ -1,210 +1,207 @@
+import type { ThemeId } from './palettes';
+
+export type { ThemeId };
 export type ModeId = 'desk' | 'slingshot' | 'stack' | 'detect' | 'jianzhan';
-export type ThemeId = 'bone' | 'obsidian';
 
 export interface ProjectItem {
   id: string;
   code: string;
   title: string;
-  client: string;
-  year: string;
-  color: string;
-  inkColor: string;
+  platform: string;
+  status: string;
+  swatchIndex: 0 | 1 | 2 | 3;
   category: string;
   tagline: string;
   summary: string;
-  disciplines: string[];
-  metrics: { label: string; value: string }[];
-  vdvNote: string;
+  tags: string[];
+  details: { label: string; value: string }[];
+  note: string;
+  playableMode?: 'slingshot' | 'stack';
 }
 
 export const PROJECTS: ProjectItem[] = [
   {
-    id: 'kinetic',
+    id: 'untitled-01',
     code: '01',
-    title: 'KINETIC OP-9',
-    client: 'Kinetic Audio Stockholm',
-    year: '2026',
-    color: '#FF4200',
-    inkColor: '#FFFFFF',
-    category: 'Interactive Instrument & Flagship',
-    tagline: 'A browser-native synthesizer that feels milled from a single block of aluminum.',
+    title: 'UNTITLED #01',
+    platform: 'Steam (PC & Deck)',
+    status: 'In Development',
+    swatchIndex: 0,
+    category: 'Original Release',
+    tagline: 'Our first full-length indie game for Steam, focused on tactile mechanics and readable systems.',
     summary:
-      'We re-engineered Kinetic Audio’s flagship launch into a playable WebGL hardware desk. Visitors turn physical rotary encoders, patch synth cables, and audition studio presets at 60fps before ever hitting "Pre-Order."',
-    disciplines: ['WebGL & Shaders', 'Sonic Identity', 'Industrial UI', 'E-Commerce'],
-    metrics: [
-      { label: 'AVG SESSION', value: '6m 42s' },
-      { label: 'PRE-ORDER LIFT', value: '+214%' },
-      { label: 'LOAD WEIGHT', value: '380 KB' },
+      'Currently in active production. We are iterating on the core loop, physics feel, and visual language before sharing our first public demo and Steam page.',
+    tags: ['Steam', 'PC & Steam Deck', 'Original IP', 'In Development'],
+    details: [
+      { label: 'PLATFORM', value: 'Steam' },
+      { label: 'STAGE', value: 'Prototype' },
+      { label: 'SCOPE', value: 'Full Game' },
     ],
-    vdvNote: 'They originally asked for a 360° product video. We told them videos are for spectators.',
+    note: 'More details, devlogs, and a Steam page link will go here as soon as the vertical slice is ready.',
   },
   {
-    id: 'forma',
+    id: 'slingshot-proto',
     code: '02',
-    title: 'FORMA OBJECTS',
-    client: 'Forma Architectural Milan',
-    year: '2026',
-    color: '#1D5BFF',
-    inkColor: '#FFFFFF',
-    category: 'Brand System & Spatial Storefront',
-    tagline: 'Modular concrete and anodized steel furniture, configured with real weight.',
+    title: 'SLINGSHOT LAB',
+    platform: 'Web & Mobile Prototype',
+    status: 'Playable Now',
+    swatchIndex: 1,
+    category: 'Physics Toy',
+    tagline: 'A pull-back physics arcade prototype testing impact feel, trajectory aim, and destruction.',
     summary:
-      'Instead of another flat drop-down configurator, Forma lets architects drop, stack, and snap full-scale modular benches under calibrated daylight. Every finish carries tactile micro-grain and acoustic feedback.',
-    disciplines: ['Creative Direction', '3D Configurator', 'Brand Identity', 'Design System'],
-    metrics: [
-      { label: 'SPEC REQUESTS', value: '3.4×' },
-      { label: 'MOBILE FPS', value: '60 FPS' },
-      { label: 'DESIGN AWARDS', value: '04' },
+      'Built directly in this workbench as a quick R&D experiment for touch and mouse drag controls, hit-stop timing, and chunky rigid-body physics.',
+    tags: ['Physics', 'Touch & Mouse', 'Playable', 'Arcade'],
+    details: [
+      { label: 'CONTROLS', value: 'Drag & Fire' },
+      { label: 'STAGES', value: '3 Loops' },
+      { label: 'STATUS', value: 'Playable' },
     ],
-    vdvNote: 'Yes, you can throw the €4,200 stool across the showroom floor. We insisted.',
+    note: 'You can play this directly in the 02 SLINGSHOT tab above.',
+    playableMode: 'slingshot',
   },
   {
-    id: 'mono',
+    id: 'stack-proto',
     code: '03',
-    title: 'MONO ARCHIVE',
-    client: 'Mono Type Foundry Zurich',
-    year: '2025',
-    color: '#F2B400',
-    inkColor: '#141413',
-    category: 'Variable Foundry & Playable Specimen',
-    tagline: 'Typography treated as machined hardware, not polite vector outlines.',
+    title: 'PRECISION STACK',
+    platform: 'Mobile & Web Prototype',
+    status: 'Playable Now',
+    swatchIndex: 2,
+    category: 'Timing Prototype',
+    tagline: 'One-tap rhythm stacking built to explore audio feedback, streak rewards, and mobile feel.',
     summary:
-      'A kinetic digital specimen where every glyph has mass, bevel depth, and spring physics. Visitors crush, stretch, and stamp custom posters in real time—turning type licensing into a tactile obsession.',
-    disciplines: ['Type Engineering', 'Interactive Editorial', 'Motion Systems', 'WebGL'],
-    metrics: [
-      { label: 'LICENSE SALES', value: '+168%' },
-      { label: 'POSTERS EXPORTED', value: '84K' },
-      { label: 'BOUNCE RATE', value: '14%' },
+      'A compact timing prototype testing single-tap input latency, harmonic audio escalation on clean drops, and crisp camera tracking on portrait mobile screens.',
+    tags: ['One-Tap', 'Mobile Friendly', 'Sound Design', 'Playable'],
+    details: [
+      { label: 'INPUT', value: 'Tap / Space' },
+      { label: 'TARGETS', value: 'Mobile + PC' },
+      { label: 'STATUS', value: 'Playable' },
     ],
-    vdvNote: 'Half the Swiss design scene tried to inspect-element the kerning. It was spotless.',
+    note: 'Jump into 03 STACK anytime to test your best height.',
+    playableMode: 'stack',
   },
   {
-    id: 'pulse',
+    id: 'mobile-experiments',
     code: '04',
-    title: 'PULSE HAPTIC OS',
-    client: 'Pulse Hardware Labs',
-    year: '2025',
-    color: '#0F9F7B',
-    inkColor: '#FFFFFF',
-    category: 'Product OS & Interaction Language',
-    tagline: 'Designing how a screenless wearable feels before a single PCB existed.',
+    title: 'MOBILE R&D',
+    platform: 'iOS & Android',
+    status: 'Exploring',
+    swatchIndex: 3,
+    category: 'Pocket Games',
+    tagline: 'Short-session, pick-up-and-play concepts designed cleanly for phones and tablets.',
     summary:
-      'VDV defined the physical interaction grammar, micro-acoustic vocabulary, and launch microsite for Pulse’s flagship ceramic wearable. Every tap, hold, and twist was prototyped in code and felt first.',
-    disciplines: ['Interaction Design', 'Prototyping', 'Haptic Language', 'Launch Site'],
-    metrics: [
-      { label: 'WAITLIST SIGNUPS', value: '190K' },
-      { label: 'INTERACTION LATENCY', value: '< 8ms' },
-      { label: 'PRESS FEATURES', value: '28' },
+      'Alongside our main Steam focus, we build small pocket-sized game prototypes that work comfortably with one hand and run smoothly without draining battery.',
+    tags: ['iOS', 'Android', 'Short Sessions', 'Prototyping'],
+    details: [
+      { label: 'PLATFORMS', value: 'iOS / Android' },
+      { label: 'SESSION', value: '2–5 Min' },
+      { label: 'STAGE', value: 'R&D' },
     ],
-    vdvNote: 'Turns out software feels a lot better when you stop pretending screens have no physics.',
+    note: 'Only shipping concepts that stay genuinely fun after a hundred quick rounds.',
   },
 ];
 
-export const MANIFESTO_PRINCIPLES = [
+export const STUDIO_PRINCIPLES = [
   {
     num: '01',
-    title: 'TASTE IS NOT DEMOCRATIC',
-    body: 'Committees sand down everything worth remembering. We make decisive, opinionated work and defend the sharp edges.',
+    title: 'GAME FEEL FIRST',
+    body: 'Responsive controls, clear weight, and satisfying feedback come before everything else. A simple mechanic that feels great beats a bloated one.',
   },
   {
     num: '02',
-    title: 'IF IT DOESN’T CLICK, CUT IT',
-    body: 'Every button, transition, and 3D object should carry physical intention—weight, snap, resistance, and sound.',
+    title: 'SMALL & FOCUSED',
+    body: 'Keeping scope tight means we can actually finish games and put care into the audio, polish, and small moments players remember.',
   },
   {
     num: '03',
-    title: 'SPEED IS PART OF THE CRAFT',
-    body: 'Heavy bloat is lazy engineering. We build bespoke WebGL and interfaces that boot fast and run silky on a three-year-old phone.',
+    title: 'RUNS SMOOTH EVERYWHERE',
+    body: 'Clean frame rates and quick load times across desktop PCs, handhelds like Steam Deck, and mobile devices.',
   },
   {
     num: '04',
-    title: 'PLAYFULNESS WITH TEETH',
-    body: 'Minimalism shouldn’t feel like a dentist’s waiting room. We pair industrial precision with toys people refuse to put down.',
+    title: 'INDEPENDENT GAMES ONLY',
+    body: 'VDV builds and publishes its own original titles—no contracting or client work, just making games we want to play.',
   },
 ];
 
-export const CAPABILITIES = [
+export const STUDIO_PLATFORMS = [
   {
-    title: 'Interactive Web & WebGL',
-    items: ['Bespoke Three.js Experiences', 'Playable Brand Worlds', 'Custom Shaders & Post-FX', '60fps Mobile Optimization'],
-  },
-  {
-    title: 'Brand & Visual Systems',
-    items: ['Identity & Art Direction', 'Industrial & Tactile UI', 'Design Systems at Scale', 'Editorial Typography'],
+    title: 'Steam & PC',
+    items: ['Original Indie Releases', 'Controller & Mouse Support', 'Steam Deck Friendly', 'Playable Demos First'],
   },
   {
-    title: 'Product & Prototyping',
-    items: ['Hardware-Grade Digital Tools', 'Zero-to-One Product Design', 'Interactive R&D Sprints', 'Sonic & Micro-Interaction Craft'],
+    title: 'Mobile',
+    items: ['iOS & Android Concepts', 'One-Handed Controls', 'Offline Friendly Play', 'Clean, Uncluttered UI'],
+  },
+  {
+    title: 'In-House Tech',
+    items: ['Custom 3D & Physics Toys', 'Procedural Sound Effects', 'Rapid Mechanic Prototypes', 'Web Playtests'],
   },
 ];
 
-export const BAD_TASTE_BLOCKS = [
-  { label: 'STOCK\nGRADIENT', bg: '#7E7A74', fg: '#F4F1EA' },
-  { label: 'BAD\nKERNING', bg: '#6F6C66', fg: '#F4F1EA' },
-  { label: 'COOKIE\nWALL', bg: '#8B857C', fg: '#1A1918' },
-  { label: 'SAFE\nCHOICE', bg: '#74706A', fg: '#F4F1EA' },
-  { label: 'LOREM\nIPSUM', bg: '#958F86', fg: '#1A1918' },
-  { label: 'POPUP\nMODAL', bg: '#68645E', fg: '#F4F1EA' },
-  { label: 'AUTOPLAY\nVIDEO', bg: '#827C74', fg: '#F4F1EA' },
-  { label: 'COMMITTEE\nEDITS', bg: '#5E5B56', fg: '#F4F1EA' },
-  { label: 'GENERIC\nSAAS', bg: '#8F897F', fg: '#1A1918' },
-  { label: 'BLAND\nTEMPLATE', bg: '#77726B', fg: '#F4F1EA' },
+export const SLINGSHOT_BLOCKS = [
+  { label: 'CRATE\n01' },
+  { label: 'TIMBER\n02' },
+  { label: 'STONE\n03' },
+  { label: 'BRICK\n04' },
+  { label: 'SLAB\n05' },
+  { label: 'PILLAR\n06' },
+  { label: 'BEAM\n07' },
+  { label: 'BLOCK\n08' },
 ];
 
-export const DESK_RUINED_QUIPS = [
-  'Congrats. You ruined a perfectly calibrated Swiss grid.',
-  'Art director is hyperventilating. Hit RESET whenever.',
-  'Honestly? Still looks better than most agency homepages.',
-  'Gravity 1, Minimalism 0.',
+export const DESK_SCATTER_NOTES = [
+  'Workbench scattered. Hit RESET anytime.',
+  'Gravity wins. Letters can be reset whenever.',
+  'Everything knocked loose—press R to tidy up.',
 ];
 
-export const STACK_PERFECT_QUIPS = [
-  'Clean.',
-  'Acceptable.',
-  'Sharp eye.',
-  'Suspiciously good.',
-  'VDV-grade.',
-  'Okay, show-off.',
-  'Unreasonable precision.',
-  'Send us your portfolio.',
+export const STACK_PERFECT_NOTES = [
+  'Clean drop.',
+  'Locked in.',
+  'Nice rhythm.',
+  'Sharp alignment.',
+  'Great streak!',
+  'Dialed in.',
+  'Super clean.',
 ];
 
 export function getStackGrade(score: number): { grade: string; label: string; verdict: string } {
   if (score >= 22) {
     return {
-      grade: 'S+',
-      label: 'UNREASONABLE TASTE',
-      verdict: 'Terrifying precision. You might actually survive a VDV critique.',
+      grade: 'S',
+      label: 'SPOTLESS RUN',
+      verdict: 'Steady rhythm all the way up. Tough score to beat.',
     };
   }
   if (score >= 15) {
     return {
       grade: 'A',
-      label: 'STUDIO GRADE',
-      verdict: 'Crisp alignments. Only one or two pixels made us wince.',
+      label: 'SOLID STACK',
+      verdict: 'Clean timing and tight alignment.',
     };
   }
   if (score >= 9) {
     return {
       grade: 'B',
-      label: 'RESPECTABLE',
-      verdict: 'Solid instincts, slightly loose kerning. Try once more.',
+      label: 'GOOD RUN',
+      verdict: 'Nice momentum—a couple more clean drops and you are in A territory.',
     };
   }
   if (score >= 4) {
     return {
       grade: 'C',
-      label: 'PASSABLE',
-      verdict: 'Not bad, if your benchmark is a free template.',
+      label: 'WARMING UP',
+      verdict: 'Getting the feel for the speed. Give it another go.',
     };
   }
   return {
     grade: 'D',
-    label: 'NEEDS ART DIRECTION',
-    verdict: 'Good thing you found our studio. Let us handle the alignment.',
+    label: 'QUICK ROUND',
+    verdict: 'Tap right as the edges line up to keep the full slab width.',
   };
 }
 
+// Preserved types for archived DetectMode.ts (currently unregistered from live site)
 export type RelicShape = 'gold_v' | 'rotary_knob' | 'studio_coin' | 'keycap' | 'steel_orb' | 'pull_tab';
 
 export interface RelicSpec {
@@ -221,62 +218,62 @@ export interface RelicSpec {
 export const RELIC_CATALOG: RelicSpec[] = [
   {
     id: 'gold-v',
-    name: 'SOLID GOLD V-INGOT',
+    name: 'GOLD V-INGOT',
     shape: 'gold_v',
     value: 500,
     isValuable: true,
     metalTag: '24K NON-FERROUS',
     color: '#EAB93E',
-    quip: 'Pure VDV pedigree. Somehow survived intact.',
+    quip: 'A clean gold token.',
   },
   {
     id: 'rotary-knob',
-    name: 'MILLED ROTARY ENCODER',
+    name: 'ROTARY ENCODER',
     shape: 'rotary_knob',
     value: 350,
     isValuable: true,
     metalTag: 'ANODIZED ALU',
     color: '#D7D4CE',
-    quip: 'Unreasonably crisp knurling. 10/10 detent.',
+    quip: 'Crisp knurling.',
   },
   {
     id: 'keycap',
-    name: 'SCULPTED COBALT KEYCAP',
+    name: 'COBALT KEYCAP',
     shape: 'keycap',
     value: 300,
     isValuable: true,
     metalTag: 'CERAMIC + BRASS',
     color: '#1D5BFF',
-    quip: 'Still thocks like the day it was cast.',
+    quip: 'Solid keycap find.',
   },
   {
     id: 'studio-coin',
-    name: 'CALIBRATED GRID TOKEN',
+    name: 'STUDIO TOKEN',
     shape: 'studio_coin',
     value: 250,
     isValuable: true,
-    metalTag: 'VERMILION COPPER',
-    color: '#FF4200',
-    quip: 'Mint condition. Kerning still lethal.',
+    metalTag: 'COPPER',
+    color: '#D94A2B',
+    quip: 'Mint condition.',
   },
   {
     id: 'steel-orb',
-    name: 'STUDIO BALL BEARING',
+    name: 'STEEL BEARING',
     shape: 'steel_orb',
     value: 200,
     isValuable: true,
-    metalTag: 'HIGH-DENSITY STEEL',
+    metalTag: 'STEEL',
     color: '#B8BCC2',
-    quip: 'Heavy, cold, deeply unnecessary. Love it.',
+    quip: 'Heavy ball bearing.',
   },
   {
     id: 'pull-tab',
-    name: 'RUSTY DESIGN-TREND TAB',
+    name: 'OLD PULL TAB',
     shape: 'pull_tab',
     value: 50,
     isValuable: false,
-    metalTag: 'FERROUS JUNK',
+    metalTag: 'FERROUS',
     color: '#7C6A5B',
-    quip: 'Low iron grunt. Even our buried trash has patina.',
+    quip: 'Just a rusty tab.',
   },
 ];

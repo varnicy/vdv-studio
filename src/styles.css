@@ -1,39 +1,109 @@
-:root {
+:root,
+body[data-theme='fieldwork'] {
   --font-display: 'Space Grotesk', system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 
-  --accent: #ff4200;
+  /* 01 Fieldwork: Sage paper, deep pine ink, kiln persimmon & moss */
+  --accent: #d94a2b;
+  --accent-hover: #e55a3b;
+  --accent-border: #ae361c;
+  --accent-shadow: #8e2b15;
   --accent-ink: #ffffff;
-  --cobalt: #1d5bff;
-  --amber: #f2b400;
-  --mint: #0f9f7b;
+  --accent-glow: rgba(217, 74, 43, 0.55);
+  --cobalt: #355c7d;
+  --amber: #d99b26;
+  --mint: #247a5b;
+  --mint-glow: rgba(36, 122, 91, 0.55);
 
-  /* Studio Bone (default light tactile ceramic theme) */
-  --bg: #e6e0d6;
-  --surface: #f4f0e8;
-  --surface-2: #e9e3d8;
-  --surface-elevated: rgba(244, 240, 232, 0.88);
-  --ink: #141413;
-  --ink-muted: #5c5851;
-  --border: rgba(20, 20, 19, 0.14);
-  --border-strong: rgba(20, 20, 19, 0.28);
-  --lip: #c1b9ab;
-  --lip-dark: #141413;
-  --backdrop: rgba(20, 20, 19, 0.34);
+  --bg: #dce3d6;
+  --surface: #f2f5ee;
+  --surface-2: #e4eade;
+  --surface-elevated: rgba(242, 245, 238, 0.92);
+  --ink: #16221c;
+  --ink-muted: #516358;
+  --border: rgba(22, 34, 28, 0.14);
+  --border-strong: rgba(22, 34, 28, 0.28);
+  --lip: #b8c2b0;
+  --lip-dark: #16221c;
+  --backdrop: rgba(16, 26, 20, 0.36);
 }
 
-body[data-theme='obsidian'] {
-  --bg: #131315;
-  --surface: #1b1b1e;
-  --surface-2: #242429;
-  --surface-elevated: rgba(27, 27, 30, 0.88);
-  --ink: #f0ece3;
-  --ink-muted: #9e9990;
-  --border: rgba(240, 236, 227, 0.13);
-  --border-strong: rgba(240, 236, 227, 0.28);
-  --lip: #0a0a0b;
+body[data-theme='cobalt'] {
+  /* 02 Cobalt Press: Blueprint cream, Prussian navy, risograph cobalt & chartreuse */
+  --accent: #1f4bff;
+  --accent-hover: #3660ff;
+  --accent-border: #1335c7;
+  --accent-shadow: #0d2799;
+  --accent-ink: #ffffff;
+  --accent-glow: rgba(31, 75, 255, 0.55);
+  --cobalt: #1f4bff;
+  --amber: #b8e000;
+  --mint: #0f969c;
+  --mint-glow: rgba(15, 150, 156, 0.55);
+
+  --bg: #e2e7f0;
+  --surface: #f5f7fb;
+  --surface-2: #e7ecf4;
+  --surface-elevated: rgba(245, 247, 251, 0.92);
+  --ink: #101b33;
+  --ink-muted: #4c5e7d;
+  --border: rgba(16, 27, 51, 0.14);
+  --border-strong: rgba(16, 27, 51, 0.28);
+  --lip: #bcc5d6;
+  --lip-dark: #101b33;
+  --backdrop: rgba(12, 20, 40, 0.36);
+}
+
+body[data-theme='cartridge'] {
+  /* 03 Cartridge Night: Midnight console slate, phosphor mint & arcade gold */
+  --accent: #3ee5a8;
+  --accent-hover: #59eeb7;
+  --accent-border: #23b57f;
+  --accent-shadow: #157a55;
+  --accent-ink: #0b1813;
+  --accent-glow: rgba(62, 229, 168, 0.55);
+  --cobalt: #6c8cff;
+  --amber: #f4b942;
+  --mint: #3ee5a8;
+  --mint-glow: rgba(62, 229, 168, 0.55);
+
+  --bg: #11161e;
+  --surface: #1a212d;
+  --surface-2: #232c3b;
+  --surface-elevated: rgba(26, 33, 45, 0.92);
+  --ink: #eef3f9;
+  --ink-muted: #8b9bb2;
+  --border: rgba(238, 243, 249, 0.13);
+  --border-strong: rgba(238, 243, 249, 0.26);
+  --lip: #090c11;
   --lip-dark: #000000;
-  --backdrop: rgba(0, 0, 0, 0.56);
+  --backdrop: rgba(5, 8, 12, 0.62);
+}
+
+body[data-theme='clay'] {
+  /* 04 Clay & Plum: Warm alabaster plaster, deep plum ink, terracotta & celadon */
+  --accent: #c75138;
+  --accent-hover: #d66147;
+  --accent-border: #9d3b26;
+  --accent-shadow: #7d2e1d;
+  --accent-ink: #ffffff;
+  --accent-glow: rgba(199, 81, 56, 0.55);
+  --cobalt: #6b4e9b;
+  --amber: #d99e38;
+  --mint: #46876f;
+  --mint-glow: rgba(70, 135, 111, 0.55);
+
+  --bg: #e8dfd6;
+  --surface: #f6f0ea;
+  --surface-2: #ece2d8;
+  --surface-elevated: rgba(246, 240, 234, 0.92);
+  --ink: #2a1b2e;
+  --ink-muted: #6d5870;
+  --border: rgba(42, 27, 46, 0.14);
+  --border-strong: rgba(42, 27, 46, 0.28);
+  --lip: #c6b8ad;
+  --lip-dark: #2a1b2e;
+  --backdrop: rgba(26, 16, 28, 0.38);
 }
 
 *,
@@ -126,16 +196,16 @@ textarea {
 .tactile-btn.primary {
   background: var(--accent);
   color: var(--accent-ink);
-  border-color: #c93300;
-  box-shadow: 0 3px 0 #a32900, inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  border-color: var(--accent-border);
+  box-shadow: 0 3px 0 var(--accent-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.25);
 }
 
 .tactile-btn.primary:hover {
-  background: #ff5114;
+  background: var(--accent-hover);
 }
 
 .tactile-btn.primary:active {
-  box-shadow: 0 1px 0 #a32900;
+  box-shadow: 0 1px 0 var(--accent-shadow);
 }
 
 .tactile-btn.ink {
@@ -164,12 +234,20 @@ textarea {
 
 .led.on {
   background: var(--accent);
-  box-shadow: 0 0 8px rgba(255, 66, 0, 0.75);
+  box-shadow: 0 0 8px var(--accent-glow);
 }
 
 .led.green {
   background: var(--mint);
-  box-shadow: 0 0 8px rgba(15, 159, 123, 0.7);
+  box-shadow: 0 0 8px var(--mint-glow);
+}
+
+.palette-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  flex-shrink: 0;
 }
 
 /* =========================================
@@ -327,7 +405,7 @@ textarea {
 }
 
 .nav-link-btn.accent-btn:hover {
-  background: #ff541a;
+  background: var(--accent-hover);
 }
 
 .icon-switch {
@@ -575,7 +653,7 @@ textarea {
 
 .vdv-toast.accent {
   background: var(--accent);
-  color: #ffffff;
+  color: var(--accent-ink);
 }
 
 .vdv-toast.smug {
@@ -1018,6 +1096,76 @@ textarea {
   opacity: 0.72;
 }
 
+.palette-picker-block {
+  margin-top: 20px;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+}
+
+.palette-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.palette-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+  text-align: left;
+  transition: transform 90ms ease, border-color 130ms ease, box-shadow 130ms ease;
+}
+
+.palette-option:hover {
+  border-color: var(--ink);
+  transform: translateY(-1px);
+}
+
+.palette-option.active {
+  border-color: var(--accent);
+  box-shadow: 0 3px 0 var(--lip);
+}
+
+.palette-swatches {
+  display: inline-flex;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.palette-swatches span {
+  width: 14px;
+  height: 24px;
+  border-radius: 3px;
+  border: 1px solid rgba(128, 128, 128, 0.25);
+}
+
+.palette-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.palette-meta strong {
+  font-size: 13px;
+  letter-spacing: -0.01em;
+}
+
+.palette-meta span {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--ink-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
 /* Contact Brief Builder */
 .brief-box {
   padding: 20px;
@@ -1166,6 +1314,7 @@ textarea {
   .work-grid,
   .manifesto-grid,
   .cap-grid,
+  .palette-picker-grid,
   .form-row-2 {
     grid-template-columns: 1fr;
   }

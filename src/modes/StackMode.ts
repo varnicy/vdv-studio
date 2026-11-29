@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
+import { getPalette, type ThemeId } from '../data/palettes';
 import {
   getStackGrade,
-  STACK_PERFECT_QUIPS,
+  STACK_PERFECT_NOTES,
   type ModeId,
-  type ThemeId,
 } from '../data/studioData';
 import { soundEngine } from '../audio/soundEngine';
 import {
@@ -35,17 +35,6 @@ const INITIAL_SIZE = 3.1;
 const PERFECT_EPS = 0.145;
 const STORAGE_KEY = 'vdv_stack_best_v1';
 
-// Curated Dieter Rams / Braun / VDV ceramic & anodized finish palette
-const PALETTE = [
-  '#FF4200', // Signal Vermilion
-  '#EAE4DA', // Warm Bone
-  '#1F1F1E', // Matte Carbon
-  '#1D5BFF', // Electric Cobalt
-  '#F2B400', // Safety Amber
-  '#0F9F7B', // Ceramic Mint
-  '#D6D0C4', // Brushed Stone
-];
-
 export class StackMode implements TactileMode {
   public readonly id: ModeId = 'stack';
 
@@ -53,6 +42,7 @@ export class StackMode implements TactileMode {
   private world!: CANNON.World;
   private physMat!: CANNON.Material;
   private floorMat!: THREE.MeshStandardMaterial;
+  private currentTheme: ThemeId = 'fieldwork';
 
   private tower: PlacedSlab[] = [];
   private fallingCuts: FallingCut[] = [];
@@ -63,7 +53,7 @@ export class StackMode implements TactileMode {
   private activePos = 0;
   private activeDir = 1;
   private activeSpeed = 3.2;
-  private activeColor = PALETTE[0];
+  private activeColor = '#D94A2B';
 
   private score = 0;
   private bestScore = 0;
@@ -98,6 +88,7 @@ export class StackMode implements TactileMode {
 
   public enter(sceneManager: SceneManager): void {
     this.group = new THREE.Group();
+    this.currentTheme = sceneManager.getTheme();
     this.initPhysics();
     this.buildStageFloor(sceneManager);
     sceneManager.scene.add(this.group);
@@ -114,9 +105,23 @@ export class StackMode implements TactileMode {
   }
 
   public onThemeChange(theme: ThemeId, sceneManager: SceneManager): void {
+    this.currentTheme = theme;
+    const pal = getPalette(theme);
     if (this.floorMat) {
       this.floorMat.map = getPlinthGridTexture(theme, sceneManager.getMaxAnisotropy());
       this.floorMat.needsUpdate = true;
+    }
+    this.tower.forEach((slab, idx) => {
+      const mat = slab.mesh.material as THREE.MeshPhysicalMaterial;
+      if (idx === 0) {
+        mat.color.set(pal.bezel);
+      } else {
+        mat.color.set(pal.stackPalette[(idx - 1) % pal.stackPalette.length]);
+      }
+    });
+    if (this.activeMesh) {
+      this.activeColor = pal.stackPalette[(this.tower.length - 1) % pal.stackPalette.length];
+      (this.activeMesh.material as THREE.MeshPhysicalMaterial).color.set(this.activeColor);
     }
   }
 
@@ -184,11 +189,11 @@ export class StackMode implements TactileMode {
     this.cameraBaseY = 0.72 + SLAB_HEIGHT / 2;
     this.activeSpeed = 3.35;
 
-    // Machined obsidian base pedestal
+    const pal = getPalette(this.currentTheme);
     const baseHeight = 0.72;
     const baseGeo = createRoundedBox(INITIAL_SIZE, baseHeight, INITIAL_SIZE, 0.08, 4);
     const baseMat = createTactileMaterial({
-      color: '#191918',
+      color: pal.bezel,
       roughness: 0.36,
       metalness: 0.14,
       clearcoat: 0.2,
@@ -217,11 +222,12 @@ export class StackMode implements TactileMode {
   }
 
   private spawnNextSlab(): void {
+    const pal = getPalette(this.currentTheme);
     const prev = this.tower[this.tower.length - 1];
     this.activeAxis = this.tower.length % 2 === 1 ? 'x' : 'z';
     this.activeWidth = prev.w;
     this.activeDepth = prev.d;
-    this.activeColor = PALETTE[(this.tower.length - 1) % PALETTE.length];
+    this.activeColor = pal.stackPalette[(this.tower.length - 1) % pal.stackPalette.length];
 
     const y = prev.y + (this.tower.length === 1 ? 0.36 + SLAB_HEIGHT / 2 : SLAB_HEIGHT);
     const spawnOffset = 3.85;
@@ -315,9 +321,9 @@ export class StackMode implements TactileMode {
       sceneManager.addShake(0.06);
 
       if (this.streak === 1 || this.streak % 2 === 0 || this.streak >= 5) {
-        const quip = STACK_PERFECT_QUIPS[Math.min(STACK_PERFECT_QUIPS.length - 1, this.streak - 1)];
+        const note = STACK_PERFECT_NOTES[Math.min(STACK_PERFECT_NOTES.length - 1, this.streak - 1)];
         sceneManager.callbacks.onToast(
-          this.streak >= 5 ? `${quip} (${this.streak}× STREAK — +WIDTH)` : `${quip} (${this.streak}×)`,
+          this.streak >= 5 ? `${note} (${this.streak}× STREAK — +WIDTH)` : `${note} (${this.streak}×)`,
           'accent',
         );
       }
@@ -555,7 +561,7 @@ export class StackMode implements TactileMode {
         ? {
             title: grade.label,
             grade: grade.grade,
-            subtitle: `HEIGHT ${this.score} · STUDIO BEST ${this.bestScore}`,
+            subtitle: `HEIGHT ${this.score} · BEST ${this.bestScore}`,
             body: grade.verdict,
             ctaLabel: 'STACK AGAIN',
             ctaAction: 'restart',

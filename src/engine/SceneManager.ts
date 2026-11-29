@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { getPalette } from '../data/palettes';
 import type { ModeId, ThemeId } from '../data/studioData';
 import { soundEngine } from '../audio/soundEngine';
 import { PixelArtDirectRenderer } from './PixelArtPass';
@@ -105,9 +106,9 @@ export class SceneManager {
   public readonly callbacks: SceneCallbacks;
   public readonly raycaster = new THREE.Raycaster();
 
-  private theme: ThemeId = 'bone';
+  private theme: ThemeId = 'fieldwork';
   private mood: AtmosphereMood = 'studio';
-  private shaderPreset: ShaderPreset = 'eddie';
+  private shaderPreset: ShaderPreset = 'clean';
   private modes = new Map<ModeId, TactileMode>();
   private activeMode: TactileMode | null = null;
   private interactionLocked = false;
@@ -160,19 +161,20 @@ export class SceneManager {
     this.container = container;
     this.callbacks = callbacks;
 
+    const initialPal = getPalette(this.theme);
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color('#E6E0D6');
-    this.scene.fog = new THREE.Fog('#E6E0D6', 18, 46);
+    this.scene.background = new THREE.Color(initialPal.fog);
+    this.scene.fog = new THREE.Fog(initialPal.fog, 18, 46);
 
     const width = container.clientWidth || window.innerWidth;
     const height = container.clientHeight || window.innerHeight;
-    // Telephoto diorama FOV (26° + near 0.5): mimics orthographic pixel-art projection with 5x sharper depth outlines!
+    // Telephoto diorama FOV (26° + near 0.5): crisp architectural framing across all modes
     this.camera = new THREE.PerspectiveCamera(26, width / height, 0.5, 160);
     this.camera.position.copy(this.applyDioramaCameraPos(this.targetCamPos, this.targetLookAt));
     this.camera.lookAt(this.targetLookAt);
 
     this.renderer = new THREE.WebGLRenderer({
-      antialias: false,
+      antialias: true,
       powerPreference: 'high-performance',
       alpha: false,
     });
@@ -232,7 +234,7 @@ export class SceneManager {
     this.pixelRenderer = new PixelArtDirectRenderer(this.renderer);
     this.pixelRenderer.setCssSize(width, height);
 
-    this.setShaderPreset('eddie');
+    this.setShaderPreset('clean');
     this.currentMood = this.computeMoodTarget(this.theme, this.mood);
     this.targetMood = this.cloneMood(this.currentMood);
     this.applyMoodImmediately(this.currentMood);
@@ -460,10 +462,10 @@ export class SceneManager {
   }
 
   private computeMoodTarget(theme: ThemeId, mood: AtmosphereMood): MoodTarget {
-    const isBone = theme === 'bone';
+    const pal = getPalette(theme);
+    const isLight = !pal.isDark;
 
     if (mood === 'kiln') {
-      // Cozy nocturnal kiln diorama floating in quiet deep charcoal-slate void
       return {
         skyTop: new THREE.Color('#14191C'),
         skyHorizon: new THREE.Color('#191B1E'),
@@ -490,21 +492,19 @@ export class SceneManager {
     }
 
     if (mood === 'courtyard') {
-      // Signature @eddietree floating diorama mood: quiet deep muted slate-teal void (#1B2B30),
-      // raking warm creamy sunlight against deep cool blue-slate shadows!
       return {
-        skyTop: new THREE.Color(isBone ? '#1B2B30' : '#131D22'),
-        skyHorizon: new THREE.Color(isBone ? '#1F3136' : '#162329'),
-        fogColor: new THREE.Color(isBone ? '#1D2E33' : '#142026'),
+        skyTop: new THREE.Color(isLight ? '#1B2B30' : '#131D22'),
+        skyHorizon: new THREE.Color(isLight ? '#1F3136' : '#162329'),
+        fogColor: new THREE.Color(isLight ? '#1D2E33' : '#142026'),
         fogNear: 52,
         fogFar: 110,
-        hemiSky: new THREE.Color(isBone ? '#6D929E' : '#4E6D7A'),
-        hemiGround: new THREE.Color(isBone ? '#243330' : '#182426'),
+        hemiSky: new THREE.Color(isLight ? '#6D929E' : '#4E6D7A'),
+        hemiGround: new THREE.Color(isLight ? '#243330' : '#182426'),
         keyColor: new THREE.Color('#FFE0B8'),
         fillColor: new THREE.Color('#5C8799'),
         rimColor: new THREE.Color('#F2D2B2'),
-        hemiIntensity: isBone ? 0.72 : 0.56,
-        keyIntensity: isBone ? 1.42 : 1.24,
+        hemiIntensity: isLight ? 0.72 : 0.56,
+        keyIntensity: isLight ? 1.42 : 1.24,
         fillIntensity: 0.46,
         rimIntensity: 0.22,
         envIntensity: 0.52,
@@ -518,7 +518,6 @@ export class SceneManager {
     }
 
     if (mood === 'gallery') {
-      // Quiet nocturnal @eddietree tea-table showcase over deep slate-teal void so iridescent Jianzhan gems glow!
       return {
         skyTop: new THREE.Color('#132126'),
         skyHorizon: new THREE.Color('#17282E'),
@@ -544,29 +543,29 @@ export class SceneManager {
       };
     }
 
-    // Default diffused architectural daylight studio / obsidian gallery
+    // Studio workbench atmosphere driven directly by active StudioPalette
     return {
-      skyTop: new THREE.Color(isBone ? '#EFEAE1' : '#101116'),
-      skyHorizon: new THREE.Color(isBone ? '#DCD4C6' : '#1D1E26'),
-      fogColor: new THREE.Color(isBone ? '#E3DCD0' : '#15161B'),
+      skyTop: new THREE.Color(pal.skyTop),
+      skyHorizon: new THREE.Color(pal.skyHorizon),
+      fogColor: new THREE.Color(pal.fog),
       fogNear: 23,
       fogFar: 54,
-      hemiSky: new THREE.Color(isBone ? '#F7F3EA' : '#9EB0CC'),
-      hemiGround: new THREE.Color(isBone ? '#9C9486' : '#282A33'),
-      keyColor: new THREE.Color(isBone ? '#FFECD6' : '#FFE8D2'),
-      fillColor: new THREE.Color(isBone ? '#C2D5E8' : '#8BA4CC'),
-      rimColor: new THREE.Color('#FFD9B8'),
-      hemiIntensity: isBone ? 0.88 : 0.62,
-      keyIntensity: isBone ? 1.18 : 1.28,
-      fillIntensity: isBone ? 0.56 : 0.48,
-      rimIntensity: isBone ? 0.26 : 0.34,
-      envIntensity: isBone ? 0.72 : 0.8,
-      bloomStrength: isBone ? 0.14 : 0.22,
+      hemiSky: new THREE.Color(pal.hemiSky),
+      hemiGround: new THREE.Color(pal.hemiGround),
+      keyColor: new THREE.Color(pal.keyColor),
+      fillColor: new THREE.Color(pal.fillColor),
+      rimColor: new THREE.Color(pal.rimColor),
+      hemiIntensity: isLight ? 0.88 : 0.66,
+      keyIntensity: isLight ? 1.18 : 1.28,
+      fillIntensity: isLight ? 0.56 : 0.5,
+      rimIntensity: isLight ? 0.26 : 0.34,
+      envIntensity: isLight ? 0.72 : 0.8,
+      bloomStrength: isLight ? 0.14 : 0.22,
       bloomThreshold: 0.94,
-      vignette: isBone ? 0.2 : 0.32,
-      shaftOpacity: isBone ? 0.028 : 0.04,
-      moteColor: new THREE.Color(isBone ? '#FFF4DE' : '#B9CEFF'),
-      moteSpeed: 0.8,
+      vignette: isLight ? 0.2 : 0.32,
+      shaftOpacity: isLight ? 0.025 : 0.036,
+      moteColor: new THREE.Color(isLight ? '#FFF4DE' : pal.accent),
+      moteSpeed: 0.72,
     };
   }
 
@@ -660,7 +659,7 @@ export class SceneManager {
   }
 
   public cycleShaderPreset(): ShaderPreset {
-    const order: ShaderPreset[] = ['eddie', 'lofi', 'cel', 'clean'];
+    const order: ShaderPreset[] = ['clean', 'eddie', 'lofi', 'cel'];
     const next = order[(order.indexOf(this.shaderPreset) + 1) % order.length];
     this.setShaderPreset(next);
     return next;
@@ -686,8 +685,8 @@ export class SceneManager {
 
   public setTheme(theme: ThemeId): void {
     this.theme = theme;
-    const isBone = theme === 'bone';
-    this.renderer.toneMappingExposure = isBone ? 0.96 : 1.02;
+    const pal = getPalette(theme);
+    this.renderer.toneMappingExposure = pal.exposure;
     this.targetMood = this.computeMoodTarget(theme, this.mood);
 
     this.activeMode?.onThemeChange?.(theme, this);

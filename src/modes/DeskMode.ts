@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
+import { getPalette, type ThemeId } from '../data/palettes';
 import {
-  DESK_RUINED_QUIPS,
+  DESK_SCATTER_NOTES,
   PROJECTS,
   type ModeId,
-  type ThemeId,
 } from '../data/studioData';
 import { soundEngine, type ImpactMaterial } from '../audio/soundEngine';
 import {
@@ -31,7 +31,10 @@ interface DeskButton {
   id: string;
   action: 'project' | 'reset' | 'chaos';
   projectId?: string;
+  swatchIndex?: 0 | 1 | 2 | 3;
   capMesh: THREE.Mesh;
+  sideMat: THREE.MeshPhysicalMaterial;
+  topMat: THREE.MeshPhysicalMaterial;
   baseY: number;
   press: number;
   hover: number;
@@ -47,7 +50,12 @@ export class DeskMode implements TactileMode {
   private buttons: DeskButton[] = [];
   private plinthTopMat!: THREE.MeshStandardMaterial;
   private plinthSideMat!: THREE.MeshStandardMaterial;
-  private letterDarkMat!: THREE.MeshPhysicalMaterial;
+  private railMat!: THREE.MeshPhysicalMaterial;
+  private bezelMat!: THREE.MeshPhysicalMaterial;
+  private letterPrimaryMat!: THREE.MeshPhysicalMaterial;
+  private letterAccentMat!: THREE.MeshPhysicalMaterial;
+  private toySwatchMats: THREE.MeshPhysicalMaterial[] = [];
+  private steelMat!: THREE.MeshPhysicalMaterial;
 
   // Drag / pointer state
   private dragPiece: DynamicPiece | null = null;
@@ -64,10 +72,11 @@ export class DeskMode implements TactileMode {
   private resetProgress = 0;
   private resetStarts: { pos: THREE.Vector3; quat: THREE.Quaternion }[] = [];
 
-  // Easter egg tracking
-  private gridRuined = false;
-  private quipIndex = 0;
+  // Scatter tracking
+  private deskScattered = false;
+  private noteIndex = 0;
   private interactionCount = 0;
+  private activeAccent = '#D94A2B';
 
   public getCameraPreset(aspect: number): { pos: THREE.Vector3; lookAt: THREE.Vector3 } {
     const narrow = aspect < 0.9 ? 1.55 : aspect < 1.25 ? 1.22 : 1.0;
@@ -81,12 +90,14 @@ export class DeskMode implements TactileMode {
     this.group = new THREE.Group();
     this.pieces = [];
     this.buttons = [];
+    this.toySwatchMats = [];
     this.dragPiece = null;
     this.hoveredButton = null;
     this.hoveredPiece = null;
     this.resetting = false;
-    this.gridRuined = false;
+    this.deskScattered = false;
     this.interactionCount = 0;
+    this.activeAccent = getPalette(sceneManager.getTheme()).accent;
 
     sceneManager.setShadowCenterY(0);
 
@@ -106,9 +117,9 @@ export class DeskMode implements TactileMode {
 
     this.buildPlinth(sceneManager, physMat);
     this.buildVDVLetters(sceneManager, physMat);
-    this.buildDeskToys(physMat);
-    this.buildProjectCartridges();
-    this.buildHardwareKeys();
+    this.buildDeskToys(sceneManager, physMat);
+    this.buildProjectCartridges(sceneManager);
+    this.buildHardwareKeys(sceneManager);
 
     sceneManager.scene.add(this.group);
     this.emitHud(sceneManager);
@@ -119,28 +130,92 @@ export class DeskMode implements TactileMode {
     this.disposeGroup(this.group);
     this.pieces = [];
     this.buttons = [];
+    this.toySwatchMats = [];
     this.dragPiece = null;
   }
 
   public onThemeChange(theme: ThemeId, sceneManager: SceneManager): void {
-    const isBone = theme === 'bone';
+    const pal = getPalette(theme);
+    this.activeAccent = pal.accent;
+
     if (this.plinthTopMat) {
       this.plinthTopMat.map = getPlinthGridTexture(theme, sceneManager.getMaxAnisotropy());
       this.plinthTopMat.needsUpdate = true;
     }
-    if (this.plinthSideMat) {
-      this.plinthSideMat.color.set(isBone ? '#CFC8BC' : '#252529');
+    if (this.plinthSideMat) this.plinthSideMat.color.set(pal.plinthSide);
+    if (this.railMat) this.railMat.color.set(pal.hardwareMetal);
+    if (this.bezelMat) this.bezelMat.color.set(pal.bezel);
+    if (this.letterPrimaryMat) this.letterPrimaryMat.color.set(pal.letterPrimary);
+    if (this.letterAccentMat) this.letterAccentMat.color.set(pal.letterAccent);
+    if (this.steelMat) this.steelMat.color.set(pal.hardwareMetal);
+
+    // Update toy swatch materials
+    this.toySwatchMats.forEach((mat, idx) => {
+      mat.color.set(pal.swatches[(idx + 1) % pal.swatches.length]);
+    });
+
+    // Update letter piece burst colors
+    for (const p of this.pieces) {
+      if (p.id === 'letter-d') p.accentColor = pal.letterAccent;
+      else if (p.isLetter) p.accentColor = pal.letterPrimary;
+      else if (p.id === 'marble-2') p.accentColor = pal.swatches[1];
+      else if (p.id === 'marble-3') p.accentColor = pal.swatches[2];
+      else if (p.id === 'cube-weight') p.accentColor = pal.swatches[3];
+      else p.accentColor = pal.hardwareMetal;
     }
-    if (this.letterDarkMat) {
-      this.letterDarkMat.color.set(isBone ? '#1A1A19' : '#EAE4DA');
+
+    // Re-tint & re-render labels on all 3D buttons and project cartridges
+    for (const btn of this.buttons) {
+      let bg = pal.accent;
+      let fg = pal.accentInk;
+      let label = 'RESET';
+      let code: string | undefined;
+      let sublabel: string | undefined;
+      let stripe = false;
+
+      if (btn.action === 'project' && btn.projectId) {
+        const proj = PROJECTS.find((p) => p.id === btn.projectId);
+        if (proj) {
+          bg = pal.swatches[proj.swatchIndex];
+          fg = pal.swatchInks[proj.swatchIndex];
+          label = proj.title.replace(' ', '\n');
+          code = proj.code;
+          sublabel = proj.playableMode ? 'PLAY / INFO ↗' : 'VIEW INFO ↗';
+          stripe = true;
+        }
+      } else if (btn.action === 'chaos') {
+        bg = pal.bezel;
+        fg = pal.swatches[2];
+        label = 'SHAKE';
+      } else {
+        bg = pal.accent;
+        fg = pal.accentInk;
+        label = 'RESET';
+      }
+
+      btn.color = bg;
+      btn.sideMat.color.set(bg);
+      const oldMap = btn.topMat.map;
+      btn.topMat.map = createLabelTexture({
+        code,
+        title: label,
+        sublabel,
+        bg,
+        fg,
+        accent: fg,
+        stripe,
+        width: btn.action === 'project' ? 512 : 384,
+        height: btn.action === 'project' ? 416 : 320,
+      });
+      btn.topMat.needsUpdate = true;
+      oldMap?.dispose();
     }
   }
 
   private buildPlinth(sceneManager: SceneManager, physMat: CANNON.Material): void {
     const theme = sceneManager.getTheme();
-    const isBone = theme === 'bone';
+    const pal = getPalette(theme);
 
-    // Architectural rounded plinth slab
     const plinthW = 11.4;
     const plinthD = 7.8;
     const plinthH = 0.52;
@@ -151,12 +226,11 @@ export class DeskMode implements TactileMode {
       metalness: 0.04,
     });
     this.plinthSideMat = new THREE.MeshStandardMaterial({
-      color: isBone ? '#CFC8BC' : '#252529',
+      color: pal.plinthSide,
       roughness: 0.5,
       metalness: 0.12,
     });
 
-    // Plinth body
     const baseGeo = createRoundedBox(plinthW, plinthH, plinthD, 0.14, 4);
     const baseMesh = new THREE.Mesh(baseGeo, this.plinthSideMat);
     baseMesh.position.y = -plinthH / 2 - 0.01;
@@ -164,7 +238,6 @@ export class DeskMode implements TactileMode {
     baseMesh.castShadow = true;
     this.group.add(baseMesh);
 
-    // Top calibrated cutting mat inset
     const topGeo = new THREE.PlaneGeometry(plinthW - 0.24, plinthD - 0.24);
     const topMesh = new THREE.Mesh(topGeo, this.plinthTopMat);
     topMesh.rotation.x = -Math.PI / 2;
@@ -172,22 +245,19 @@ export class DeskMode implements TactileMode {
     topMesh.receiveShadow = true;
     this.group.add(topMesh);
 
-    // Subtle anodized aluminum rim bumper on back edge
     const railGeo = createRoundedBox(plinthW - 0.8, 0.16, 0.22, 0.06, 3);
-    const railMat = createTactileMaterial({ color: '#9D978E', roughness: 0.3, metalness: 0.65 });
-    const rail = new THREE.Mesh(railGeo, railMat);
+    this.railMat = createTactileMaterial({ color: pal.hardwareMetal, roughness: 0.3, metalness: 0.58 });
+    const rail = new THREE.Mesh(railGeo, this.railMat);
     rail.position.set(0, 0.08, -plinthD / 2 + 0.28);
     rail.castShadow = true;
     rail.receiveShadow = true;
     this.group.add(rail);
 
-    // Physics floor plane
     const groundBody = new CANNON.Body({ mass: 0, material: physMat });
     groundBody.addShape(new CANNON.Plane());
     groundBody.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
     this.world.addBody(groundBody);
 
-    // Invisible soft perimeter walls so toys stay playfully on the workbench
     const wallConfigs = [
       { pos: [0, 3, -plinthD / 2 + 0.3], size: [plinthW, 6, 0.3] },
       { pos: [0, 3, plinthD / 2 - 0.2], size: [plinthW, 6, 0.3] },
@@ -203,15 +273,15 @@ export class DeskMode implements TactileMode {
   }
 
   private buildVDVLetters(sceneManager: SceneManager, physMat: CANNON.Material): void {
-    const isBone = sceneManager.getTheme() === 'bone';
-    this.letterDarkMat = createTactileMaterial({
-      color: isBone ? '#1A1A19' : '#EAE4DA',
+    const pal = getPalette(sceneManager.getTheme());
+    this.letterPrimaryMat = createTactileMaterial({
+      color: pal.letterPrimary,
       roughness: 0.34,
       metalness: 0.08,
       clearcoat: 0.22,
     });
-    const vermilionMat = createTactileMaterial({
-      color: '#FF4200',
+    this.letterAccentMat = createTactileMaterial({
+      color: pal.letterAccent,
       roughness: 0.32,
       metalness: 0.06,
       clearcoat: 0.28,
@@ -220,17 +290,10 @@ export class DeskMode implements TactileMode {
     const vGeo = createBeveledLetterGeometry('V', 0.72);
     const dGeo = createBeveledLetterGeometry('D', 0.72);
 
-    const configs: {
-      id: string;
-      geo: THREE.BufferGeometry;
-      mat: THREE.Material;
-      x: number;
-      z: number;
-      accent: string;
-    }[] = [
-      { id: 'letter-v1', geo: vGeo, mat: this.letterDarkMat, x: -2.05, z: -0.65, accent: '#1A1A19' },
-      { id: 'letter-d', geo: dGeo, mat: vermilionMat, x: 0.0, z: -0.65, accent: '#FF4200' },
-      { id: 'letter-v2', geo: vGeo, mat: this.letterDarkMat, x: 2.05, z: -0.65, accent: '#1A1A19' },
+    const configs = [
+      { id: 'letter-v1', geo: vGeo, mat: this.letterPrimaryMat, x: -2.05, z: -0.65, accent: pal.letterPrimary },
+      { id: 'letter-d', geo: dGeo, mat: this.letterAccentMat, x: 0.0, z: -0.65, accent: pal.letterAccent },
+      { id: 'letter-v2', geo: vGeo, mat: this.letterPrimaryMat, x: 2.05, z: -0.65, accent: pal.letterPrimary },
     ];
 
     for (const cfg of configs) {
@@ -268,39 +331,40 @@ export class DeskMode implements TactileMode {
     }
   }
 
-  private buildDeskToys(physMat: CANNON.Material): void {
-    // Weighted brushed-metal marbles & geometric studio weights
-    const steelMat = createTactileMaterial({
-      color: '#D6D3CE',
-      roughness: 0.16,
-      metalness: 0.88,
+  private buildDeskToys(sceneManager: SceneManager, physMat: CANNON.Material): void {
+    const pal = getPalette(sceneManager.getTheme());
+
+    this.steelMat = createTactileMaterial({
+      color: pal.hardwareMetal,
+      roughness: 0.18,
+      metalness: 0.84,
       clearcoat: 0.1,
       bumpScale: 0.003,
     });
-    const amberMat = createTactileMaterial({
-      color: '#F2B400',
+    const swatchMat1 = createTactileMaterial({
+      color: pal.swatches[1],
       roughness: 0.3,
       metalness: 0.1,
-      clearcoat: 0.3,
+      clearcoat: 0.26,
     });
-    const cobaltMat = createTactileMaterial({
-      color: '#1D5BFF',
+    const swatchMat2 = createTactileMaterial({
+      color: pal.swatches[2],
       roughness: 0.32,
       metalness: 0.08,
-      clearcoat: 0.25,
+      clearcoat: 0.24,
     });
-    const mintMat = createTactileMaterial({
-      color: '#0F9F7B',
+    const swatchMat3 = createTactileMaterial({
+      color: pal.swatches[3],
       roughness: 0.35,
       metalness: 0.08,
       clearcoat: 0.2,
     });
+    this.toySwatchMats = [swatchMat1, swatchMat2, swatchMat3];
 
-    // 3 weighted marbles
     const marbleSpecs = [
-      { id: 'marble-1', pos: new THREE.Vector3(-4.0, 0.44, -0.3), r: 0.42, mat: steelMat, color: '#D6D3CE', impact: 'metal' as ImpactMaterial },
-      { id: 'marble-2', pos: new THREE.Vector3(-3.35, 0.36, 0.65), r: 0.34, mat: amberMat, color: '#F2B400', impact: 'ceramic' as ImpactMaterial },
-      { id: 'marble-3', pos: new THREE.Vector3(3.85, 0.44, 0.25), r: 0.42, mat: cobaltMat, color: '#1D5BFF', impact: 'ceramic' as ImpactMaterial },
+      { id: 'marble-1', pos: new THREE.Vector3(-4.0, 0.44, -0.3), r: 0.42, mat: this.steelMat, color: pal.hardwareMetal, impact: 'metal' as ImpactMaterial },
+      { id: 'marble-2', pos: new THREE.Vector3(-3.35, 0.36, 0.65), r: 0.34, mat: swatchMat1, color: pal.swatches[1], impact: 'ceramic' as ImpactMaterial },
+      { id: 'marble-3', pos: new THREE.Vector3(3.85, 0.44, 0.25), r: 0.42, mat: swatchMat2, color: pal.swatches[2], impact: 'ceramic' as ImpactMaterial },
     ];
 
     for (const ms of marbleSpecs) {
@@ -335,10 +399,9 @@ export class DeskMode implements TactileMode {
       });
     }
 
-    // 2 chunky architectural desk weights (rounded cube + anodized cylinder)
     const cubePos = new THREE.Vector3(3.95, 0.46, -1.65);
     const cubeGeo = createRoundedBox(0.86, 0.86, 0.86, 0.14, 4);
-    const cubeMesh = new THREE.Mesh(cubeGeo, mintMat);
+    const cubeMesh = new THREE.Mesh(cubeGeo, swatchMat3);
     cubeMesh.castShadow = true;
     cubeMesh.receiveShadow = true;
     cubeMesh.position.copy(cubePos);
@@ -364,12 +427,12 @@ export class DeskMode implements TactileMode {
       homeQuat: new THREE.Quaternion(),
       isLetter: false,
       impactMat: 'wood',
-      accentColor: '#0F9F7B',
+      accentColor: pal.swatches[3],
     });
 
     const cylPos = new THREE.Vector3(-4.15, 0.56, -1.75);
     const cylGeo = new THREE.CylinderGeometry(0.4, 0.4, 1.1, 28);
-    const cylMesh = new THREE.Mesh(cylGeo, steelMat);
+    const cylMesh = new THREE.Mesh(cylGeo, this.steelMat);
     cylMesh.castShadow = true;
     cylMesh.receiveShadow = true;
     cylMesh.position.copy(cylPos);
@@ -395,14 +458,15 @@ export class DeskMode implements TactileMode {
       homeQuat: new THREE.Quaternion(),
       isLetter: false,
       impactMat: 'metal',
-      accentColor: '#D6D3CE',
+      accentColor: pal.hardwareMetal,
     });
   }
 
-  /** 4 clickable mechanical Project Cartridges along the front deck */
-  private buildProjectCartridges(): void {
-    const bezelMat = createTactileMaterial({
-      color: '#2A2927',
+  /** 4 clickable mechanical Game / Prototype Cartridges along the front deck */
+  private buildProjectCartridges(sceneManager: SceneManager): void {
+    const pal = getPalette(sceneManager.getTheme());
+    this.bezelMat = createTactileMaterial({
+      color: pal.bezel,
       roughness: 0.52,
       metalness: 0.28,
     });
@@ -413,30 +477,30 @@ export class DeskMode implements TactileMode {
 
     PROJECTS.forEach((proj, idx) => {
       const x = startX + idx * spacing;
+      const bg = pal.swatches[proj.swatchIndex];
+      const fg = pal.swatchInks[proj.swatchIndex];
 
-      // Recessed socket bezel
       const bezelGeo = createRoundedBox(1.82, 0.18, 1.46, 0.06, 3);
-      const bezel = new THREE.Mesh(bezelGeo, bezelMat);
+      const bezel = new THREE.Mesh(bezelGeo, this.bezelMat);
       bezel.position.set(x, 0.09, zPos);
       bezel.castShadow = true;
       bezel.receiveShadow = true;
       this.group.add(bezel);
 
-      // Clickable keycap cartridge with crisp Swiss typography on top face
       const topTex = createLabelTexture({
         code: proj.code,
         title: proj.title.replace(' ', '\n'),
-        sublabel: 'OPEN CASE ↗',
-        bg: proj.color,
-        fg: proj.inkColor,
-        accent: proj.inkColor,
+        sublabel: proj.playableMode ? 'PLAY / INFO ↗' : 'VIEW INFO ↗',
+        bg,
+        fg,
+        accent: fg,
         stripe: true,
         width: 512,
         height: 416,
       });
 
       const sideMat = createTactileMaterial({
-        color: proj.color,
+        color: bg,
         roughness: 0.36,
         metalness: 0.06,
         clearcoat: 0.2,
@@ -462,30 +526,29 @@ export class DeskMode implements TactileMode {
         id: `proj-${proj.id}`,
         action: 'project',
         projectId: proj.id,
+        swatchIndex: proj.swatchIndex,
         capMesh,
+        sideMat,
+        topMat,
         baseY,
         press: 0,
         hover: 0,
-        color: proj.color,
+        color: bg,
       });
     });
   }
 
-  /** Physical 3D RESET and CHAOS hardware switches on the rear right corner */
-  private buildHardwareKeys(): void {
-    const bezelMat = createTactileMaterial({
-      color: '#2A2927',
-      roughness: 0.5,
-      metalness: 0.3,
-    });
+  /** Physical 3D RESET and SHAKE hardware switches on the rear right corner */
+  private buildHardwareKeys(sceneManager: SceneManager): void {
+    const pal = getPalette(sceneManager.getTheme());
 
     const keys: { id: string; action: 'reset' | 'chaos'; x: number; z: number; label: string; bg: string; fg: string }[] = [
-      { id: 'key-chaos', action: 'chaos', x: 3.15, z: -2.65, label: 'SHAKE', bg: '#1D1D1C', fg: '#F2B400' },
-      { id: 'key-reset', action: 'reset', x: 4.55, z: -2.65, label: 'RESET', bg: '#FF4200', fg: '#FFFFFF' },
+      { id: 'key-chaos', action: 'chaos', x: 3.15, z: -2.65, label: 'SHAKE', bg: pal.bezel, fg: pal.swatches[2] },
+      { id: 'key-reset', action: 'reset', x: 4.55, z: -2.65, label: 'RESET', bg: pal.accent, fg: pal.accentInk },
     ];
 
     for (const k of keys) {
-      const bezel = new THREE.Mesh(createRoundedBox(1.22, 0.16, 1.02, 0.06, 3), bezelMat);
+      const bezel = new THREE.Mesh(createRoundedBox(1.22, 0.16, 1.02, 0.06, 3), this.bezelMat);
       bezel.position.set(k.x, 0.08, k.z);
       bezel.castShadow = true;
       bezel.receiveShadow = true;
@@ -516,6 +579,8 @@ export class DeskMode implements TactileMode {
         id: k.id,
         action: k.action,
         capMesh,
+        sideMat,
+        topMat,
         baseY,
         press: 0,
         hover: 0,
@@ -546,22 +611,23 @@ export class DeskMode implements TactileMode {
     this.dragPiece = null;
     this.resetting = true;
     this.resetProgress = 0;
-    this.gridRuined = false;
+    this.deskScattered = false;
     this.resetStarts = this.pieces.map((p) => ({
       pos: p.mesh.position.clone(),
       quat: p.mesh.quaternion.clone(),
     }));
     soundEngine.snapCascade(this.pieces.length);
-    sceneManager.spawnShockRing(new THREE.Vector3(0, 0.05, -0.65), '#FF4200', 4.2);
-    sceneManager.callbacks.onToast('Swiss grid restored. Breathe easy.', 'default');
+    sceneManager.spawnShockRing(new THREE.Vector3(0, 0.05, -0.65), this.activeAccent, 4.2);
+    sceneManager.callbacks.onToast('Workbench reset.', 'default');
     this.emitHud(sceneManager);
   }
 
   private triggerChaos(sceneManager: SceneManager): void {
+    const pal = getPalette(sceneManager.getTheme());
     this.resetting = false;
     soundEngine.launch(0.95);
     sceneManager.addShake(0.22);
-    sceneManager.spawnShockRing(new THREE.Vector3(0, 0.05, -0.5), '#F2B400', 5.0);
+    sceneManager.spawnShockRing(new THREE.Vector3(0, 0.05, -0.5), pal.swatches[2], 5.0);
 
     for (const p of this.pieces) {
       p.body.wakeUp();
@@ -584,7 +650,6 @@ export class DeskMode implements TactileMode {
     this.pointerDownPos.copy(ndc);
     sceneManager.raycaster.setFromCamera(ndc, sceneManager.camera);
 
-    // 1. Check physical buttons / project cartridges first
     const btnMeshes = this.buttons.map((b) => b.capMesh);
     const btnHits = sceneManager.raycaster.intersectObjects(btnMeshes, false);
     if (btnHits.length > 0) {
@@ -602,7 +667,6 @@ export class DeskMode implements TactileMode {
         } else if (btn.action === 'chaos') {
           this.triggerChaos(sceneManager);
         } else if (btn.action === 'project' && btn.projectId) {
-          // Slight crisp delay so the user feels the 3D keycap click before the sheet glides in
           const pid = btn.projectId;
           window.setTimeout(() => sceneManager.callbacks.onOpenProject(pid), 110);
         }
@@ -610,7 +674,6 @@ export class DeskMode implements TactileMode {
       }
     }
 
-    // 2. Check draggable VDV pieces & desk toys
     const pieceMeshes = this.pieces.map((p) => p.mesh);
     const pieceHits = sceneManager.raycaster.intersectObjects(pieceMeshes, false);
     if (pieceHits.length > 0) {
@@ -634,13 +697,12 @@ export class DeskMode implements TactileMode {
       }
     }
 
-    // 3. Clicking empty plinth creates a tactile pulse ripple that nudges nearby pieces
     const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
     const floorPt = new THREE.Vector3();
     if (sceneManager.raycaster.ray.intersectPlane(floorPlane, floorPt)) {
       if (Math.abs(floorPt.x) < 5.5 && Math.abs(floorPt.z) < 3.8) {
         soundEngine.tick(0.85);
-        sceneManager.spawnShockRing(floorPt, '#FF4200', 2.2);
+        sceneManager.spawnShockRing(floorPt, this.activeAccent, 2.2);
         for (const p of this.pieces) {
           const dx = p.body.position.x - floorPt.x;
           const dz = p.body.position.z - floorPt.z;
@@ -667,7 +729,6 @@ export class DeskMode implements TactileMode {
       return;
     }
 
-    // Hover feedback on buttons & toys
     const btnHits = sceneManager.raycaster.intersectObjects(
       this.buttons.map((b) => b.capMesh),
       false,
@@ -703,7 +764,6 @@ export class DeskMode implements TactileMode {
 
     const dist = ndc.distanceTo(this.pointerDownPos);
     if (dist < 0.025) {
-      // Quick tactile tap = crisp playful hop + spin
       this.dragPiece.body.velocity.set(
         (Math.random() - 0.5) * 2.2,
         7.8,
@@ -716,7 +776,6 @@ export class DeskMode implements TactileMode {
       );
       soundEngine.clack(0.7, this.dragPiece.impactMat);
     } else {
-      // Apply flick velocity on release
       this.dragPiece.body.velocity.set(
         THREE.MathUtils.clamp(this.dragVelocity.x * 0.95, -18, 18),
         Math.min(9, Math.max(1.5, this.dragVelocity.y * 0.5 + 2.2)),
@@ -738,7 +797,6 @@ export class DeskMode implements TactileMode {
   }
 
   public update(dt: number, _elapsed: number, sceneManager: SceneManager): void {
-    // Animate tactile keycaps & cartridges
     for (const btn of this.buttons) {
       const targetHover = this.hoveredButton === btn ? 1 : 0;
       btn.hover = THREE.MathUtils.lerp(btn.hover, targetHover, 1 - Math.exp(-18 * dt));
@@ -773,7 +831,6 @@ export class DeskMode implements TactileMode {
       return;
     }
 
-    // Spring-pull dragged piece cleanly toward 3D cursor
     if (this.dragPiece) {
       const b = this.dragPiece.body;
       const safeDt = Math.max(0.008, dt);
@@ -790,13 +847,10 @@ export class DeskMode implements TactileMode {
       b.angularVelocity.scale(0.86, b.angularVelocity);
     }
 
-    // Step physics
     this.world.step(1 / 60, dt, 3);
 
-    // Sync meshes + detect whether VDV Swiss grid was delightfully ruined
     let displacedLetters = 0;
     for (const p of this.pieces) {
-      // Safety net in case a fast flick tunnels
       if (p.body.position.y < -3) {
         p.body.position.set(p.homePos.x, 3.5, p.homePos.z);
         p.body.velocity.set(0, 0, 0);
@@ -819,11 +873,11 @@ export class DeskMode implements TactileMode {
       }
     }
 
-    if (!this.gridRuined && displacedLetters >= 2) {
-      this.gridRuined = true;
-      const quip = DESK_RUINED_QUIPS[this.quipIndex % DESK_RUINED_QUIPS.length];
-      this.quipIndex++;
-      sceneManager.callbacks.onToast(quip, 'smug');
+    if (!this.deskScattered && displacedLetters >= 2) {
+      this.deskScattered = true;
+      const note = DESK_SCATTER_NOTES[this.noteIndex % DESK_SCATTER_NOTES.length];
+      this.noteIndex++;
+      sceneManager.callbacks.onToast(note, 'default');
       this.emitHud(sceneManager);
     }
   }
@@ -831,13 +885,13 @@ export class DeskMode implements TactileMode {
   private emitHud(sceneManager: SceneManager): void {
     sceneManager.callbacks.onHudUpdate({
       mode: 'desk',
-      badge: '01 / TACTILE WORKBENCH',
-      hint: 'DRAG & FLICK THE VDV MONOLITH · CLICK COLORED CARTRIDGES TO INSPECT WORK · SPACE TO SHAKE',
+      badge: '01 / WORKBENCH',
+      hint: 'DRAG & FLICK THE VDV LETTERS · CLICK A CARTRIDGE FOR GAME INFO · SPACE TO SHAKE',
       metrics: [
         {
-          label: 'SWISS GRID',
-          value: this.gridRuined ? 'COMPROMISED' : 'CALIBRATED',
-          accent: this.gridRuined,
+          label: 'DESK',
+          value: this.deskScattered ? 'SCATTERED' : 'TIDY',
+          accent: this.deskScattered,
         },
         {
           label: 'TOUCHES',
@@ -845,8 +899,8 @@ export class DeskMode implements TactileMode {
         },
       ],
       actions: [
-        { id: 'chaos', label: 'SHAKE GRID' },
-        { id: 'reset', label: 'RESET GRID', primary: this.gridRuined },
+        { id: 'chaos', label: 'SHAKE' },
+        { id: 'reset', label: 'RESET', primary: this.deskScattered },
       ],
       overlay: null,
     });

@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
+import { getPalette, type ThemeId } from '../data/palettes';
 import {
-  BAD_TASTE_BLOCKS,
+  SLINGSHOT_BLOCKS,
   type ModeId,
-  type ThemeId,
 } from '../data/studioData';
 import { soundEngine } from '../audio/soundEngine';
 import {
@@ -36,6 +36,11 @@ export class SlingshotMode implements TactileMode {
   private physMat!: CANNON.Material;
   private plinthTopMat!: THREE.MeshStandardMaterial;
   private plinthSideMat!: THREE.MeshStandardMaterial;
+  private accentLineMat!: THREE.MeshBasicMaterial;
+  private dockRingMat!: THREE.MeshBasicMaterial;
+  private capMat!: THREE.MeshPhysicalMaterial;
+  private bandMat!: THREE.MeshStandardMaterial;
+  private currentTheme: ThemeId = 'fieldwork';
 
   // Slingshot striker & elastic visuals
   private strikerMesh!: THREE.Mesh;
@@ -71,11 +76,12 @@ export class SlingshotMode implements TactileMode {
     this.group = new THREE.Group();
     this.stage = 1;
     this.score = 0;
+    this.currentTheme = sceneManager.getTheme();
     sceneManager.setShadowCenterY(0.5);
 
     this.initPhysics();
     this.buildArena(sceneManager);
-    this.buildLauncher();
+    this.buildLauncher(sceneManager);
     this.loadStage(1, sceneManager);
 
     sceneManager.scene.add(this.group);
@@ -92,14 +98,20 @@ export class SlingshotMode implements TactileMode {
   }
 
   public onThemeChange(theme: ThemeId, sceneManager: SceneManager): void {
-    const isBone = theme === 'bone';
+    this.currentTheme = theme;
+    const pal = getPalette(theme);
     if (this.plinthTopMat) {
       this.plinthTopMat.map = getPlinthGridTexture(theme, sceneManager.getMaxAnisotropy());
       this.plinthTopMat.needsUpdate = true;
     }
-    if (this.plinthSideMat) {
-      this.plinthSideMat.color.set(isBone ? '#CFC8BC' : '#252529');
-    }
+    if (this.plinthSideMat) this.plinthSideMat.color.set(pal.plinthSide);
+    if (this.accentLineMat) this.accentLineMat.color.set(pal.accent);
+    if (this.dockRingMat) this.dockRingMat.color.set(pal.accent);
+    if (this.capMat) this.capMat.color.set(pal.accent);
+    if (this.bandMat) this.bandMat.color.set(pal.accent);
+    this.trajectoryDots.forEach((dot, i) => {
+      (dot.material as THREE.MeshBasicMaterial).color.set(i < 11 ? pal.accent : pal.ink);
+    });
   }
 
   private initPhysics(): void {
@@ -125,7 +137,7 @@ export class SlingshotMode implements TactileMode {
 
   private buildArena(sceneManager: SceneManager): void {
     const theme = sceneManager.getTheme();
-    const isBone = theme === 'bone';
+    const pal = getPalette(theme);
 
     this.plinthTopMat = new THREE.MeshStandardMaterial({
       map: getPlinthGridTexture(theme, sceneManager.getMaxAnisotropy()),
@@ -133,7 +145,7 @@ export class SlingshotMode implements TactileMode {
       metalness: 0.04,
     });
     this.plinthSideMat = new THREE.MeshStandardMaterial({
-      color: isBone ? '#CFC8BC' : '#252529',
+      color: pal.plinthSide,
       roughness: 0.48,
       metalness: 0.14,
     });
@@ -150,55 +162,52 @@ export class SlingshotMode implements TactileMode {
     surface.receiveShadow = true;
     this.group.add(surface);
 
-    // Subtle target zone accent lines
-    const zoneMat = new THREE.MeshBasicMaterial({ color: '#FF4200', transparent: true, opacity: 0.55 });
+    this.accentLineMat = new THREE.MeshBasicMaterial({ color: pal.accent, transparent: true, opacity: 0.55 });
     const lineGeo = new THREE.PlaneGeometry(6.8, 0.06);
-    const frontLine = new THREE.Mesh(lineGeo, zoneMat);
+    const frontLine = new THREE.Mesh(lineGeo, this.accentLineMat);
     frontLine.rotation.x = -Math.PI / 2;
     frontLine.position.set(0, 0.008, -0.8);
     this.group.add(frontLine);
 
-    // Launch dock circular ring
+    this.dockRingMat = new THREE.MeshBasicMaterial({ color: pal.accent, side: THREE.DoubleSide, transparent: true, opacity: 0.75 });
     const dockRing = new THREE.Mesh(
       new THREE.RingGeometry(0.68, 0.82, 40),
-      new THREE.MeshBasicMaterial({ color: '#FF4200', side: THREE.DoubleSide, transparent: true, opacity: 0.75 }),
+      this.dockRingMat,
     );
     dockRing.rotation.x = -Math.PI / 2;
     dockRing.position.set(LAUNCH_ORIGIN.x, 0.01, LAUNCH_ORIGIN.z);
     this.group.add(dockRing);
   }
 
-  private buildLauncher(): void {
-    const postMat = createTactileMaterial({ color: '#202020', roughness: 0.3, metalness: 0.65 });
-    const capMat = createTactileMaterial({ color: '#FF4200', roughness: 0.35, metalness: 0.15 });
+  private buildLauncher(sceneManager: SceneManager): void {
+    const pal = getPalette(sceneManager.getTheme());
+    const postMat = createTactileMaterial({ color: pal.bezel, roughness: 0.3, metalness: 0.65 });
+    this.capMat = createTactileMaterial({ color: pal.accent, roughness: 0.35, metalness: 0.15 });
 
-    // Machined anchor posts
     for (const pos of [this.leftPostPos, this.rightPostPos]) {
       const post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.85, 20), postMat);
       post.position.set(pos.x, 0.425, pos.z);
       post.castShadow = true;
       this.group.add(post);
 
-      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.13, 18, 14), capMat);
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.13, 18, 14), this.capMat);
       cap.position.set(pos.x, 0.85, pos.z);
       cap.castShadow = true;
       this.group.add(cap);
     }
 
-    // Two stretchy vermilion elastic bands
     const bandGeo = new THREE.CylinderGeometry(0.045, 0.045, 1, 10);
-    const bandMat = new THREE.MeshStandardMaterial({ color: '#FF4200', roughness: 0.4, metalness: 0.1 });
-    this.leftBand = new THREE.Mesh(bandGeo, bandMat);
-    this.rightBand = new THREE.Mesh(bandGeo, bandMat);
+    this.bandMat = new THREE.MeshStandardMaterial({ color: pal.accent, roughness: 0.4, metalness: 0.1 });
+    this.leftBand = new THREE.Mesh(bandGeo, this.bandMat);
+    this.rightBand = new THREE.Mesh(bandGeo, this.bandMat);
     this.leftBand.castShadow = true;
     this.rightBand.castShadow = true;
     this.group.add(this.leftBand, this.rightBand);
 
-    // Striker steel orb
     const strikerMat = createTactileMaterial({
-      color: '#ECE9E2',
-      roughness: 0.15,
-      metalness: 0.88,
+      color: pal.hardwareMetal,
+      roughness: 0.16,
+      metalness: 0.86,
       clearcoat: 0.25,
       bumpScale: 0.003,
     });
@@ -207,12 +216,11 @@ export class SlingshotMode implements TactileMode {
     this.strikerMesh.receiveShadow = true;
     this.group.add(this.strikerMesh);
 
-    // Parabolic trajectory preview dots
     const dotGeo = new THREE.SphereGeometry(0.085, 12, 10);
     this.trajectoryDots = [];
     for (let i = 0; i < 16; i++) {
       const dotMat = new THREE.MeshBasicMaterial({
-        color: i < 11 ? '#FF4200' : '#141413',
+        color: i < 11 ? pal.accent : pal.ink,
         transparent: true,
         opacity: Math.max(0.18, 0.9 - i * 0.05),
       });
@@ -315,10 +323,12 @@ export class SlingshotMode implements TactileMode {
     isCore: boolean,
     labelIdx: number,
   ): void {
-    const spec = BAD_TASTE_BLOCKS[(labelIdx + this.stage * 2) % BAD_TASTE_BLOCKS.length];
-    const bg = isCore ? '#FF4200' : spec.bg;
-    const fg = isCore ? '#FFFFFF' : spec.fg;
-    const label = isCore ? 'EGO\nCORE' : spec.label;
+    const pal = getPalette(this.currentTheme);
+    const labelSpec = SLINGSHOT_BLOCKS[(labelIdx + this.stage * 2) % SLINGSHOT_BLOCKS.length];
+    const colorSpec = pal.blockPalette[(labelIdx + this.stage) % pal.blockPalette.length];
+    const bg = isCore ? pal.accent : colorSpec.bg;
+    const fg = isCore ? pal.accentInk : colorSpec.fg;
+    const label = isCore ? 'CORE\nTARGET' : labelSpec.label;
 
     const frontTex = createLabelTexture({
       title: label,
@@ -465,7 +475,7 @@ export class SlingshotMode implements TactileMode {
         sceneManager.triggerHitStop(0.055, 0.25);
         sceneManager.spawnBurst(
           new THREE.Vector3(body.position.x, body.position.y, body.position.z),
-          '#FF4200',
+          getPalette(this.currentTheme).accent,
           14,
           6.0,
         );
@@ -485,7 +495,7 @@ export class SlingshotMode implements TactileMode {
     this.updateBands(LAUNCH_ORIGIN, false);
     this.hideTrajectory();
     soundEngine.launch(pullLen / MAX_PULL);
-    sceneManager.spawnShockRing(LAUNCH_ORIGIN, '#FF4200', 2.0);
+    sceneManager.spawnShockRing(LAUNCH_ORIGIN, getPalette(this.currentTheme).accent, 2.0);
     this.emitHud(sceneManager);
   }
 
@@ -529,14 +539,14 @@ export class SlingshotMode implements TactileMode {
     this.score += bonus;
     this.stageClearDelay = 1.65;
     soundEngine.stageClear();
-    sceneManager.spawnShockRing(new THREE.Vector3(0, 0.1, -3.0), '#0F9F7B', 5.5);
-    const quips = [
-      'Bad taste eradicated. Advancing.',
-      'Clean sweep. The art director approves.',
-      'Mediocrity dismantled on budget.',
+    sceneManager.spawnShockRing(new THREE.Vector3(0, 0.1, -3.0), getPalette(this.currentTheme).success, 5.5);
+    const notes = [
+      'Stage clear!',
+      'Clean sweep.',
+      'Nice shot—next stage.',
     ];
     sceneManager.callbacks.onToast(
-      `${quips[(this.stage - 1) % quips.length]}${bonus > 0 ? ` (+${bonus} EFFICIENCY)` : ''}`,
+      `${notes[(this.stage - 1) % notes.length]}${bonus > 0 ? ` (+${bonus} BONUS)` : ''}`,
       'accent',
     );
     this.emitHud(sceneManager);
@@ -676,7 +686,7 @@ export class SlingshotMode implements TactileMode {
           if (t.isCore) {
             sceneManager.spawnShockRing(
               new THREE.Vector3(t.mesh.position.x, 0.08, t.mesh.position.z),
-              '#FF4200',
+              getPalette(this.currentTheme).accent,
               2.6,
             );
           }
@@ -715,11 +725,11 @@ export class SlingshotMode implements TactileMode {
     const remaining = this.targets.filter((t) => !t.eliminated).length;
     sceneManager.callbacks.onHudUpdate({
       mode: 'slingshot',
-      badge: `02 / QUALITY CONTROL — STAGE ${String(this.stage).padStart(2, '0')}`,
+      badge: `02 / SLINGSHOT — STAGE ${String(this.stage).padStart(2, '0')}`,
       hint:
         this.state === 'flying'
-          ? 'CLICK OR SPACE TO LOAD NEXT STRIKER EARLY'
-          : 'PULL BACK ON THE STEEL ORB TO AIM · DEMOLISH MEDIOCRE DESIGN',
+          ? 'CLICK OR SPACE TO LOAD NEXT BALL EARLY'
+          : 'PULL BACK ON THE ORB TO AIM · KNOCK DOWN EVERY BLOCK',
       metrics: [
         { label: 'SCORE', value: String(this.score) },
         { label: 'TARGETS', value: `${this.targets.length - remaining}/${this.targets.length}`, accent: remaining === 0 },
@@ -732,10 +742,10 @@ export class SlingshotMode implements TactileMode {
       overlay:
         this.state === 'failed'
           ? {
-              title: 'MEDIOCRITY SURVIVED',
+              title: 'OUT OF SHOTS',
               grade: `STG ${this.stage}`,
-              subtitle: `FINAL SCORE: ${this.score}`,
-              body: 'A few committee blocks are still standing. Unacceptable. Load another rack.',
+              subtitle: `SCORE: ${this.score}`,
+              body: 'A few blocks are still standing. Give the rack another shot.',
               ctaLabel: 'RETRY STAGE',
               ctaAction: 'retry',
             }

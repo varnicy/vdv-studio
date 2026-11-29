@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { getPalette } from '../data/palettes';
 import {
   RELIC_CATALOG,
   type ModeId,
@@ -176,12 +177,12 @@ export class DetectMode implements TactileMode {
 
   public onThemeChange(theme: ThemeId, _sceneManager: SceneManager): void {
     this.applyThemeColors(theme);
-    const isBone = theme === 'bone';
+    const isLight = !getPalette(theme).isDark;
     if (this.frameMat) {
-      this.frameMat.color.set(isBone ? '#CFC8BC' : '#26262B');
+      this.frameMat.color.set(isLight ? '#CFC8BC' : '#26262B');
     }
     if (this.trayMat) {
-      this.trayMat.color.set(isBone ? '#222220' : '#313136');
+      this.trayMat.color.set(isLight ? '#222220' : '#313136');
     }
     if (this.trowelScoopMat) {
       this.trowelScoopMat.color.copy(this.colMid);
@@ -190,7 +191,7 @@ export class DetectMode implements TactileMode {
   }
 
   private applyThemeColors(theme: ThemeId): void {
-    if (theme === 'bone') {
+    if (!getPalette(theme).isDark) {
       this.colBerm.set('#F0E9DC');
       this.colTop.set('#DDD1BC');
       this.colMid.set('#AE8B67');
@@ -204,15 +205,15 @@ export class DetectMode implements TactileMode {
   }
 
   private buildSandboxFrame(sceneManager: SceneManager): void {
-    const isBone = sceneManager.getTheme() === 'bone';
+    const isLight = !getPalette(sceneManager.getTheme()).isDark;
     this.frameMat = createTactileMaterial({
-      color: isBone ? '#CFC8BC' : '#26262B',
+      color: isLight ? '#CFC8BC' : '#26262B',
       roughness: 0.4,
       metalness: 0.25,
       clearcoat: 0.16,
     });
     this.trayMat = createTactileMaterial({
-      color: isBone ? '#222220' : '#313136',
+      color: isLight ? '#222220' : '#313136',
       roughness: 0.34,
       metalness: 0.46,
       clearcoat: 0.2,
