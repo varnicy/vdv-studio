@@ -1,109 +1,109 @@
 :root,
-body[data-theme='fieldwork'] {
+body[data-theme='carbon'] {
   --font-display: 'Space Grotesk', system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 
-  /* 01 Fieldwork: Sage paper, deep pine ink, kiln persimmon & moss */
-  --accent: #d94a2b;
-  --accent-hover: #e55a3b;
-  --accent-border: #ae361c;
-  --accent-shadow: #8e2b15;
-  --accent-ink: #ffffff;
-  --accent-glow: rgba(217, 74, 43, 0.55);
-  --cobalt: #355c7d;
-  --amber: #d99b26;
-  --mint: #247a5b;
-  --mint-glow: rgba(36, 122, 91, 0.55);
+  /* 01 Carbon Phosphor: Deep carbon black, gunmetal grey & crisp phosphor green */
+  --accent: #2be06e;
+  --accent-hover: #43ec82;
+  --accent-border: #1cad53;
+  --accent-shadow: #116e34;
+  --accent-ink: #09140d;
+  --accent-glow: rgba(43, 224, 110, 0.55);
+  --cobalt: #7c8780;
+  --amber: #2be06e;
+  --mint: #2be06e;
+  --mint-glow: rgba(43, 224, 110, 0.55);
 
-  --bg: #dce3d6;
-  --surface: #f2f5ee;
-  --surface-2: #e4eade;
-  --surface-elevated: rgba(242, 245, 238, 0.92);
-  --ink: #16221c;
-  --ink-muted: #516358;
-  --border: rgba(22, 34, 28, 0.14);
-  --border-strong: rgba(22, 34, 28, 0.28);
-  --lip: #b8c2b0;
-  --lip-dark: #16221c;
-  --backdrop: rgba(16, 26, 20, 0.36);
-}
-
-body[data-theme='cobalt'] {
-  /* 02 Cobalt Press: Blueprint cream, Prussian navy, risograph cobalt & chartreuse */
-  --accent: #1f4bff;
-  --accent-hover: #3660ff;
-  --accent-border: #1335c7;
-  --accent-shadow: #0d2799;
-  --accent-ink: #ffffff;
-  --accent-glow: rgba(31, 75, 255, 0.55);
-  --cobalt: #1f4bff;
-  --amber: #b8e000;
-  --mint: #0f969c;
-  --mint-glow: rgba(15, 150, 156, 0.55);
-
-  --bg: #e2e7f0;
-  --surface: #f5f7fb;
-  --surface-2: #e7ecf4;
-  --surface-elevated: rgba(245, 247, 251, 0.92);
-  --ink: #101b33;
-  --ink-muted: #4c5e7d;
-  --border: rgba(16, 27, 51, 0.14);
-  --border-strong: rgba(16, 27, 51, 0.28);
-  --lip: #bcc5d6;
-  --lip-dark: #101b33;
-  --backdrop: rgba(12, 20, 40, 0.36);
-}
-
-body[data-theme='cartridge'] {
-  /* 03 Cartridge Night: Midnight console slate, phosphor mint & arcade gold */
-  --accent: #3ee5a8;
-  --accent-hover: #59eeb7;
-  --accent-border: #23b57f;
-  --accent-shadow: #157a55;
-  --accent-ink: #0b1813;
-  --accent-glow: rgba(62, 229, 168, 0.55);
-  --cobalt: #6c8cff;
-  --amber: #f4b942;
-  --mint: #3ee5a8;
-  --mint-glow: rgba(62, 229, 168, 0.55);
-
-  --bg: #11161e;
-  --surface: #1a212d;
-  --surface-2: #232c3b;
-  --surface-elevated: rgba(26, 33, 45, 0.92);
-  --ink: #eef3f9;
-  --ink-muted: #8b9bb2;
-  --border: rgba(238, 243, 249, 0.13);
-  --border-strong: rgba(238, 243, 249, 0.26);
-  --lip: #090c11;
+  --bg: #0e1110;
+  --surface: #171b19;
+  --surface-2: #202623;
+  --surface-elevated: rgba(23, 27, 25, 0.92);
+  --ink: #eef2ef;
+  --ink-muted: #8e9992;
+  --border: rgba(238, 242, 239, 0.13);
+  --border-strong: rgba(238, 242, 239, 0.25);
+  --lip: #070908;
   --lip-dark: #000000;
-  --backdrop: rgba(5, 8, 12, 0.62);
+  --backdrop: rgba(5, 8, 6, 0.64);
 }
 
-body[data-theme='clay'] {
-  /* 04 Clay & Plum: Warm alabaster plaster, deep plum ink, terracotta & celadon */
-  --accent: #c75138;
-  --accent-hover: #d66147;
-  --accent-border: #9d3b26;
-  --accent-shadow: #7d2e1d;
-  --accent-ink: #ffffff;
-  --accent-glow: rgba(199, 81, 56, 0.55);
-  --cobalt: #6b4e9b;
-  --amber: #d99e38;
-  --mint: #46876f;
-  --mint-glow: rgba(70, 135, 111, 0.55);
+body[data-theme='moss'] {
+  /* 02 Stealth Moss: Matte black, smoked charcoal grey & muted lichen green */
+  --accent: #6ea37b;
+  --accent-hover: #81b48e;
+  --accent-border: #4f7b5a;
+  --accent-shadow: #34543c;
+  --accent-ink: #0d140f;
+  --accent-glow: rgba(110, 163, 123, 0.5);
+  --cobalt: #757c77;
+  --amber: #6ea37b;
+  --mint: #6ea37b;
+  --mint-glow: rgba(110, 163, 123, 0.5);
 
-  --bg: #e8dfd6;
-  --surface: #f6f0ea;
-  --surface-2: #ece2d8;
-  --surface-elevated: rgba(246, 240, 234, 0.92);
-  --ink: #2a1b2e;
-  --ink-muted: #6d5870;
-  --border: rgba(42, 27, 46, 0.14);
-  --border-strong: rgba(42, 27, 46, 0.28);
-  --lip: #c6b8ad;
-  --lip-dark: #2a1b2e;
-  --backdrop: rgba(26, 16, 28, 0.38);
+  --bg: #131514;
+  --surface: #1c1f1d;
+  --surface-2: #262a28;
+  --surface-elevated: rgba(28, 31, 29, 0.92);
+  --ink: #e6eae7;
+  --ink-muted: #929a95;
+  --border: rgba(230, 234, 231, 0.12);
+  --border-strong: rgba(230, 234, 231, 0.24);
+  --lip: #090b0a;
+  --lip-dark: #000000;
+  --backdrop: rgba(7, 9, 8, 0.64);
+}
+
+body[data-theme='concrete'] {
+  /* 03 Concrete Signal: Architectural grey, jet black & high-saturation signal green */
+  --accent: #1fd458;
+  --accent-hover: #33e46b;
+  --accent-border: #13a441;
+  --accent-shadow: #0d732d;
+  --accent-ink: #0a160d;
+  --accent-glow: rgba(31, 212, 88, 0.55);
+  --cobalt: #5c635e;
+  --amber: #1fd458;
+  --mint: #16a34a;
+  --mint-glow: rgba(22, 163, 74, 0.5);
+
+  --bg: #d6dad7;
+  --surface: #ecefed;
+  --surface-2: #dfe3e0;
+  --surface-elevated: rgba(236, 239, 237, 0.92);
+  --ink: #111312;
+  --ink-muted: #525a55;
+  --border: rgba(17, 19, 18, 0.14);
+  --border-strong: rgba(17, 19, 18, 0.28);
+  --lip: #b0b6b2;
+  --lip-dark: #111312;
+  --backdrop: rgba(14, 17, 15, 0.38);
+}
+
+body[data-theme='sage'] {
+  /* 04 Sage Graphite: Cool mineral grey, charcoal black & muted botanical sage */
+  --accent: #3d7a53;
+  --accent-hover: #498e62;
+  --accent-border: #2d5d3e;
+  --accent-shadow: #1f422c;
+  --accent-ink: #f4f8f5;
+  --accent-glow: rgba(61, 122, 83, 0.5);
+  --cobalt: #636b65;
+  --amber: #3d7a53;
+  --mint: #3d7a53;
+  --mint-glow: rgba(61, 122, 83, 0.5);
+
+  --bg: #cfd5d0;
+  --surface: #e9ece9;
+  --surface-2: #dbe0dc;
+  --surface-elevated: rgba(233, 236, 233, 0.92);
+  --ink: #181c1a;
+  --ink-muted: #57615a;
+  --border: rgba(24, 28, 26, 0.14);
+  --border-strong: rgba(24, 28, 26, 0.28);
+  --lip: #aab2ac;
+  --lip-dark: #181c1a;
+  --backdrop: rgba(18, 22, 19, 0.38);
 }
 
 *,

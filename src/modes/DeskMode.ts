@@ -76,7 +76,7 @@ export class DeskMode implements TactileMode {
   private deskScattered = false;
   private noteIndex = 0;
   private interactionCount = 0;
-  private activeAccent = '#D94A2B';
+  private activeAccent = '#2BE06E';
 
   public getCameraPreset(aspect: number): { pos: THREE.Vector3; lookAt: THREE.Vector3 } {
     const narrow = aspect < 0.9 ? 1.55 : aspect < 1.25 ? 1.22 : 1.0;
@@ -185,7 +185,7 @@ export class DeskMode implements TactileMode {
         }
       } else if (btn.action === 'chaos') {
         bg = pal.bezel;
-        fg = pal.swatches[2];
+        fg = pal.accent;
         label = 'SHAKE';
       } else {
         bg = pal.accent;
@@ -543,7 +543,7 @@ export class DeskMode implements TactileMode {
     const pal = getPalette(sceneManager.getTheme());
 
     const keys: { id: string; action: 'reset' | 'chaos'; x: number; z: number; label: string; bg: string; fg: string }[] = [
-      { id: 'key-chaos', action: 'chaos', x: 3.15, z: -2.65, label: 'SHAKE', bg: pal.bezel, fg: pal.swatches[2] },
+      { id: 'key-chaos', action: 'chaos', x: 3.15, z: -2.65, label: 'SHAKE', bg: pal.bezel, fg: pal.accent },
       { id: 'key-reset', action: 'reset', x: 4.55, z: -2.65, label: 'RESET', bg: pal.accent, fg: pal.accentInk },
     ];
 

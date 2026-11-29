@@ -39,7 +39,7 @@ export class StudioUI {
   private sheetOpen = false;
   private selectedProjectId: string | null = null;
   private messageSubmitted = false;
-  private currentTheme: ThemeId = 'fieldwork';
+  private currentTheme: ThemeId = 'carbon';
   private lastActionsKey = '';
   private lastOverlayKey = '';
 

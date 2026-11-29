@@ -106,7 +106,7 @@ export class SceneManager {
   public readonly callbacks: SceneCallbacks;
   public readonly raycaster = new THREE.Raycaster();
 
-  private theme: ThemeId = 'fieldwork';
+  private theme: ThemeId = 'carbon';
   private mood: AtmosphereMood = 'studio';
   private shaderPreset: ShaderPreset = 'clean';
   private modes = new Map<ModeId, TactileMode>();

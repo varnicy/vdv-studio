@@ -42,7 +42,7 @@ export class StackMode implements TactileMode {
   private world!: CANNON.World;
   private physMat!: CANNON.Material;
   private floorMat!: THREE.MeshStandardMaterial;
-  private currentTheme: ThemeId = 'fieldwork';
+  private currentTheme: ThemeId = 'carbon';
 
   private tower: PlacedSlab[] = [];
   private fallingCuts: FallingCut[] = [];
@@ -53,7 +53,7 @@ export class StackMode implements TactileMode {
   private activePos = 0;
   private activeDir = 1;
   private activeSpeed = 3.2;
-  private activeColor = '#D94A2B';
+  private activeColor = '#2BE06E';
 
   private score = 0;
   private bestScore = 0;
@@ -367,7 +367,7 @@ export class StackMode implements TactileMode {
     }
 
     // Create crisp locked slab with tactile landing squash
-    const slabColor = isPerfect && this.streak >= 5 ? '#E5B84B' : this.activeColor;
+    const slabColor = isPerfect && this.streak >= 5 ? getPalette(this.currentTheme).accent : this.activeColor;
     const lockedGeo = createRoundedBox(newW, SLAB_HEIGHT, newD, 0.065, 3);
     const lockedMat = createTactileMaterial({
       color: slabColor,
