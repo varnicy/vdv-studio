@@ -132,13 +132,13 @@ export function createCoastalMaterials(tex: ProceduralTextureSuite, pal: StudioP
   });
 
   const stoneDark = new THREE.MeshStandardMaterial({
-    color: '#d9d3c9',
+    color: '#ffffff',
     map: tex.rock.diff,
     normalMap: tex.rock.nor,
-    normalScale: new THREE.Vector2(1.25, 1.25),
+    normalScale: new THREE.Vector2(1.15, 1.15),
     roughnessMap: tex.rock.rough,
-    roughness: 0.92,
-    metalness: 0.04,
+    roughness: 0.88,
+    metalness: 0.03,
   });
 
   const copper = new THREE.MeshStandardMaterial({
@@ -365,12 +365,12 @@ export function createCoastalTerrain(opts: CoastalTerrainOptions): TerrainHandle
     for (let si = 0; si < segs; si++) {
       const angle = (si / segs) * Math.PI * 2;
       const localMaxR = radius * coastScaleAt(angle);
-      // Extend underwater sandy apron deeply down into the seabed so refraction looks completely seamless
-      const r = radialT * localMaxR * 1.32;
+      // Drop underwater apron cleanly near the coast so no sprawling dark skirt shows through clear water
+      const r = radialT * localMaxR * 1.16;
       const x = Math.cos(angle) * r;
       const z = Math.sin(angle) * r;
       const normR = r / localMaxR;
-      const y = heightFn(x, z, normR, angle) - Math.max(0, normR - 1.0) * 3.8;
+      const y = heightFn(x, z, normR, angle) - Math.max(0, normR - 0.9) * 5.2;
 
       positions[ptr * 3] = x;
       positions[ptr * 3 + 1] = y;
@@ -483,13 +483,13 @@ export function createCoastalTerrain(opts: CoastalTerrainOptions): TerrainHandle
       .replace(
         '#include <map_fragment>',
         `vec2 tUv = vWorldPosT.xz * 0.45;
-        vec3 sandTex  = texture2D(uSandMap, tUv).rgb * vec3(1.16, 1.08, 0.94);
-        vec3 rockTex  = texture2D(uRockMap, tUv * 0.85).rgb * vec3(1.08, 1.04, 0.98);
-        vec3 grassTex = texture2D(uGrassMap, tUv * 0.88).rgb * vec3(0.92, 1.18, 0.74);
+        vec3 sandTex  = texture2D(uSandMap, tUv).rgb * vec3(1.26, 1.18, 1.02);
+        vec3 rockTex  = texture2D(uRockMap, tUv * 0.85).rgb * vec3(1.18, 1.14, 1.06);
+        vec3 grassTex = texture2D(uGrassMap, tUv * 0.88).rgb * vec3(0.95, 1.22, 0.76);
         vec3 biomeAlbedo = mix(sandTex, grassTex, vBiome.x);
         biomeAlbedo = mix(biomeAlbedo, rockTex, vBiome.y);
-        float tidalWet = smoothstep(0.22, -0.05, vWorldPosT.y);
-        biomeAlbedo *= mix(1.0, 0.56, tidalWet);
+        float tidalWet = smoothstep(0.11, -0.05, vWorldPosT.y);
+        biomeAlbedo *= mix(1.0, 0.62, tidalWet);
         biomeAlbedo *= vBiome.z;
         diffuseColor.rgb *= biomeAlbedo;`,
       )
@@ -785,19 +785,44 @@ export function createCoastalLighthouse(mats: CoastalMaterials): {
   spire.position.y = 2.62;
   g.add(cornice, dome, ball, spire);
 
-  // Soft warm golden volumetric rotating lighthouse beam
+  // Soft volumetric distance-faded lighthouse beam (shown only at Sunset/Dusk — zero hard cone edges!)
   const beamPivot = new THREE.Group();
   beamPivot.position.y = 2.13;
-  const beamGeo = new THREE.ConeGeometry(0.72, 3.2, 20, 1, true);
-  beamGeo.translate(0, -1.6, 0);
+  beamPivot.visible = false;
+  const beamGeo = new THREE.ConeGeometry(0.56, 2.8, 20, 1, true);
+  beamGeo.translate(0, -1.4, 0);
   beamGeo.rotateZ(Math.PI / 2);
-  const beamMat = new THREE.MeshBasicMaterial({
-    color: '#FFE099',
+  const beamMat = new THREE.ShaderMaterial({
     transparent: true,
-    opacity: 0.14,
-    side: THREE.DoubleSide,
     depthWrite: false,
+    side: THREE.DoubleSide,
     blending: THREE.AdditiveBlending,
+    toneMapped: false,
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vNorm;
+      varying vec3 vView;
+      void main() {
+        vUv = uv;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vNorm = normalize(normalMatrix * normal);
+        vView = normalize(-mv.xyz);
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      precision highp float;
+      varying vec2 vUv;
+      varying vec3 vNorm;
+      varying vec3 vView;
+      void main() {
+        // vUv.y = 1 near lantern tip, 0 at far open mouth -> smooth falloff with zero circular edge!
+        float axial = smoothstep(0.0, 0.65, vUv.y) * smoothstep(1.0, 0.85, vUv.y);
+        float edge = pow(abs(dot(normalize(vNorm), normalize(vView))), 1.8);
+        float alpha = axial * edge * 0.28;
+        gl_FragColor = vec4(vec3(1.0, 0.86, 0.55) * alpha, alpha);
+      }
+    `,
   });
   const beam1 = new THREE.Mesh(beamGeo, beamMat);
   const beam2 = new THREE.Mesh(beamGeo, beamMat);

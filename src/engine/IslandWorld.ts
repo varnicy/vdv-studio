@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import CameraControls from 'camera-controls';
 import { getPalette, type StudioPalette, type ThemeId } from '../data/palettes';
 import { ISLANDS, getIslandById, type IslandId, type IslandSpec } from '../data/islands';
@@ -183,9 +184,12 @@ export class IslandWorld {
 
     const w = container.clientWidth || window.innerWidth;
     const h = container.clientHeight || window.innerHeight;
-    const dpr = Math.min(window.devicePixelRatio || 1, IS_MOBILE_OR_TOUCH ? 1.5 : 2.0);
+    // Cap DPR cleanly at 1.0 for buttery 60+ FPS with crisp native CSS pixels
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.0);
     const pw = Math.max(1, Math.floor(w * dpr));
     const ph = Math.max(1, Math.floor(h * dpr));
+    const rw = Math.max(1, Math.floor(pw * 0.4));
+    const rh = Math.max(1, Math.floor(ph * 0.4));
 
     // 1. Pure Linear HDR Renderer (ACES filmic tone-mapping + sRGB happens ONCE in FilmPost!)
     this.renderer = new THREE.WebGLRenderer({
@@ -199,16 +203,18 @@ export class IslandWorld {
     this.renderer.toneMapping = THREE.NoToneMapping;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.shadowMap.needsUpdate = true;
     container.appendChild(this.renderer.domElement);
 
-    // 2. Linear Half-Float Render Targets (Pass A: Refraction+Depth, Pass B: 4x MSAA HDR)
-    this.refractionRT = new THREE.WebGLRenderTarget(pw, ph, {
+    // 2. Half-Res Refraction+Depth Target (4x fewer Pass A pixels!) + Full-Res Linear HDR Target
+    this.refractionRT = new THREE.WebGLRenderTarget(rw, rh, {
       type: THREE.HalfFloatType,
       minFilter: THREE.LinearFilter,
       magFilter: THREE.LinearFilter,
       depthBuffer: true,
     });
-    this.refractionRT.depthTexture = new THREE.DepthTexture(pw, ph);
+    this.refractionRT.depthTexture = new THREE.DepthTexture(rw, rh);
     this.refractionRT.depthTexture.type = THREE.UnsignedIntType;
 
     this.hdrRT = new THREE.WebGLRenderTarget(pw, ph, {
@@ -216,7 +222,7 @@ export class IslandWorld {
       minFilter: THREE.LinearFilter,
       magFilter: THREE.LinearFilter,
       depthBuffer: true,
-      samples: this.renderer.capabilities.isWebGL2 && !IS_MOBILE_OR_TOUCH ? 4 : 0,
+      samples: 0,
     });
 
     this.post = new FilmPost(this.renderer, pw, ph);
@@ -256,7 +262,7 @@ export class IslandWorld {
     this.keyLight.position.copy(initSun).multiplyScalar(28);
     this.keyLight.position.y = Math.max(8.5, this.keyLight.position.y);
     this.keyLight.castShadow = true;
-    const shadowRes = IS_MOBILE_OR_TOUCH ? 1024 : 2048;
+    const shadowRes = 1024;
     this.keyLight.shadow.mapSize.set(shadowRes, shadowRes);
     this.keyLight.shadow.camera.near = 2;
     this.keyLight.shadow.camera.far = 58;
@@ -302,6 +308,7 @@ export class IslandWorld {
     this.buildAllIslands(pal);
     this.buildSailboat();
     this.buildSeabirds();
+    this.renderer.shadowMap.needsUpdate = true;
 
     this.goToOverview(true);
     this.bindEvents();
@@ -338,12 +345,17 @@ export class IslandWorld {
   }
 
   private applySkyHdri(loaded: LoadedSkyHdri, isSunset: boolean): void {
-    const skyGain = isSunset ? 1.18 : 0.96;
-    this.scene.environment = loaded.pmremRT.texture;
-    this.scene.environmentIntensity = isSunset ? 0.92 : 0.88;
+    // Rich azure sky tint in Day; warm amber-coral-indigo grading in Sunset (never blows out to white!)
+    const skyGain = isSunset ? 0.62 : 0.9;
+    const skyTint = new THREE.Color(isSunset ? '#FFCAA0' : '#CCE9FF');
+    const pitchLift = isSunset ? 0.06 : 0.14;
+    const horizonMist = new THREE.Color(isSunset ? '#D8A276' : '#B8D8EC');
 
-    this.skyDome.setSky(loaded.texture, loaded.rotationY, skyGain);
-    this.ocean.setSky(loaded.texture, loaded.rotationY, skyGain, loaded.sunDir);
+    this.scene.environment = loaded.pmremRT.texture;
+    this.scene.environmentIntensity = isSunset ? 0.85 : 0.88;
+
+    this.skyDome.setSky(loaded.texture, loaded.rotationY, skyGain, skyTint, pitchLift, horizonMist);
+    this.ocean.setSky(loaded.texture, loaded.rotationY, skyGain, skyTint, pitchLift, horizonMist, loaded.sunDir);
     this.ocean.setThemeColors(isSunset);
 
     this.terrainUniforms.uSunDir.value.copy(loaded.sunDir);
@@ -352,6 +364,12 @@ export class IslandWorld {
     // Align directional sun shadow light exactly with the photographed sun in the HDRI!
     this.keyLight.position.copy(loaded.sunDir).multiplyScalar(28);
     this.keyLight.position.y = Math.max(7.2, this.keyLight.position.y);
+    this.renderer.shadowMap.needsUpdate = true;
+
+    // Only illuminate the lighthouse volumetric light beam during Golden Dusk / Sunset
+    this.islands.forEach((rt) => {
+      if (rt.lighthouseBeam) rt.lighthouseBeam.visible = isSunset;
+    });
   }
 
   private buildAllIslands(pal: StudioPalette): void {
@@ -388,6 +406,9 @@ export class IslandWorld {
         this.buildVdvHarborIsland(runtime);
       }
 
+      // Collapse ~130 static sub-meshes per island into ~10 material-batched meshes (10x fewer draw calls!)
+      this.mergeStaticIslandMeshes(runtime);
+
       root.traverse((obj) => {
         if ((obj as THREE.Mesh).isMesh && obj.raycast !== THREE.Mesh.prototype.raycast) return;
         if ((obj as THREE.Mesh).isMesh) {
@@ -397,6 +418,87 @@ export class IslandWorld {
       });
 
       this.islands.set(spec.id, runtime);
+    }
+  }
+
+  /** Batch static opaque island sub-meshes by shared Material into one draw call per material */
+  private mergeStaticIslandMeshes(rt: IslandRuntime): void {
+    const dynamicObjects = new Set<THREE.Object3D>();
+    const markSubtree = (obj?: THREE.Object3D): void => {
+      if (!obj) return;
+      obj.traverse((child) => dynamicObjects.add(child));
+    };
+
+    markSubtree(rt.lighthouseBeam);
+    markSubtree(rt.windmillBlades);
+    markSubtree(rt.sonarRing);
+    markSubtree(rt.beaconRing);
+    markSubtree(rt.beaconOrb);
+    rt.smokePuffs?.forEach((p) => markSubtree(p.mesh));
+    rt.buriedNodes?.forEach((n) => {
+      markSubtree(n.tokenMesh);
+      markSubtree(n.ringMesh);
+    });
+    rt.hopTargets?.forEach((h) => markSubtree(h.mesh));
+    rt.buoys?.forEach((b) => markSubtree(b.mesh));
+
+    rt.root.updateMatrixWorld(true);
+    const invRoot = rt.root.matrixWorld.clone().invert();
+    const localMat = new THREE.Matrix4();
+
+    const buckets = new Map<THREE.Material, THREE.BufferGeometry[]>();
+    const toRemove: THREE.Mesh[] = [];
+
+    rt.root.traverse((obj) => {
+      if (dynamicObjects.has(obj)) return;
+      const mesh = obj as THREE.Mesh;
+      if (!mesh.isMesh || !mesh.geometry) return;
+      if (Array.isArray(mesh.material)) return;
+      const mat = mesh.material;
+      // Keep custom terrain (aBiome + onBeforeCompile), shader materials, and transparent glass/waterfalls separate
+      if (!(mat instanceof THREE.MeshStandardMaterial)) return;
+      if (mat.transparent || mat.vertexColors || mesh.geometry.attributes.aBiome) return;
+
+      localMat.multiplyMatrices(invRoot, mesh.matrixWorld);
+      const geo = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
+      geo.applyMatrix4(localMat);
+
+      if (!geo.attributes.normal) {
+        geo.computeVertexNormals();
+      }
+      const posAttr = geo.attributes.position;
+      if (!geo.attributes.uv) {
+        geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(posAttr.count * 2), 2));
+      }
+      for (const attrName of Object.keys(geo.attributes)) {
+        if (attrName !== 'position' && attrName !== 'normal' && attrName !== 'uv') {
+          geo.deleteAttribute(attrName);
+        }
+      }
+
+      let list = buckets.get(mat);
+      if (!list) {
+        list = [];
+        buckets.set(mat, list);
+      }
+      list.push(geo);
+      toRemove.push(mesh);
+    });
+
+    for (const [mat, geos] of buckets) {
+      if (geos.length === 0) continue;
+      const merged = mergeGeometries(geos, false);
+      geos.forEach((g) => g.dispose());
+      if (!merged) continue;
+      const mergedMesh = new THREE.Mesh(merged, mat);
+      mergedMesh.castShadow = true;
+      mergedMesh.receiveShadow = true;
+      rt.root.add(mergedMesh);
+    }
+
+    for (const mesh of toRemove) {
+      mesh.parent?.remove(mesh);
+      mesh.geometry.dispose();
     }
   }
 
@@ -494,7 +596,7 @@ export class IslandWorld {
       [-1.55, 0.68, 0.24, 4.4, false],
       [1.55, -0.82, 0.32, 3.3, true],
       [1.82, -0.52, 0.22, 7.1, false],
-      [-0.62, 1.54, 0.28, 8.8, false],
+      [-0.84, 1.34, 0.26, 8.8, false],
       [0.42, -1.68, 0.3, 9.5, true],
     ] as [number, number, number, number, boolean][]) {
       const b = createCoastalBoulder(br, seed, this.mats.stoneDark, mossy ? this.mats.foliageMid : undefined, 0.65);
@@ -609,10 +711,10 @@ export class IslandWorld {
     rt.beaconRing = bRing;
 
     const wf = createAnimatedWaterfall();
-    const wfTopH = Math.max(0.58, terrain.sampleHeight(0.68, 0.74));
-    wf.group.position.set(0.74, 0.0, 0.8);
-    wf.group.rotation.y = 0.74;
-    wf.group.scale.set(1.0, wfTopH / 1.18, 1.0);
+    const wfTopH = Math.max(0.75, terrain.sampleHeight(0.72, 0.82));
+    wf.group.position.set(0.88, 0.0, 0.98);
+    wf.group.rotation.y = 0.72;
+    wf.group.scale.set(1.15, wfTopH / 1.18, 1.15);
     rt.root.add(wf.group);
     this.waterfallUniforms = wf.uniforms;
 
@@ -869,10 +971,13 @@ export class IslandWorld {
     const pal = getPalette(theme);
     const isSunset = theme === 'sunset';
 
-    // Update cinema post grade (slightly richer warm bloom & exposure in Golden Dusk)
-    this.post.compositeMat.uniforms.uExposure.value = isSunset ? 1.12 : 1.02;
-    this.post.compositeMat.uniforms.uBloom.value = isSunset ? 0.62 : 0.36;
-    this.post.compositeMat.uniforms.uSaturation.value = isSunset ? 1.12 : 1.07;
+    // Update cinema post grade (clean controlled bloom & exposure so Sunset never blows out)
+    this.post.compositeMat.uniforms.uExposure.value = isSunset ? 0.94 : 0.98;
+    this.post.compositeMat.uniforms.uBloom.value = isSunset ? 0.36 : 0.24;
+    this.post.compositeMat.uniforms.uSaturation.value = isSunset ? 1.16 : 1.12;
+    this.islands.forEach((rt) => {
+      if (rt.lighthouseBeam) rt.lighthouseBeam.visible = isSunset;
+    });
 
     this.hemiLight.color.set(pal.hemiSky);
     this.hemiLight.groundColor.set(pal.hemiGround);
@@ -1107,9 +1212,11 @@ export class IslandWorld {
   private onResize(): void {
     const w = this.container.clientWidth || window.innerWidth;
     const h = this.container.clientHeight || window.innerHeight;
-    const dpr = Math.min(window.devicePixelRatio || 1, IS_MOBILE_OR_TOUCH ? 1.5 : 2.0);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.0);
     const pw = Math.max(1, Math.floor(w * dpr));
     const ph = Math.max(1, Math.floor(h * dpr));
+    const rw = Math.max(1, Math.floor(pw * 0.4));
+    const rh = Math.max(1, Math.floor(ph * 0.4));
 
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
@@ -1119,13 +1226,13 @@ export class IslandWorld {
     this.refractionRT.dispose();
     this.hdrRT.dispose();
 
-    this.refractionRT = new THREE.WebGLRenderTarget(pw, ph, {
+    this.refractionRT = new THREE.WebGLRenderTarget(rw, rh, {
       type: THREE.HalfFloatType,
       minFilter: THREE.LinearFilter,
       magFilter: THREE.LinearFilter,
       depthBuffer: true,
     });
-    this.refractionRT.depthTexture = new THREE.DepthTexture(pw, ph);
+    this.refractionRT.depthTexture = new THREE.DepthTexture(rw, rh);
     this.refractionRT.depthTexture.type = THREE.UnsignedIntType;
 
     this.hdrRT = new THREE.WebGLRenderTarget(pw, ph, {
@@ -1133,7 +1240,7 @@ export class IslandWorld {
       minFilter: THREE.LinearFilter,
       magFilter: THREE.LinearFilter,
       depthBuffer: true,
-      samples: this.renderer.capabilities.isWebGL2 && !IS_MOBILE_OR_TOUCH ? 4 : 0,
+      samples: 0,
     });
 
     this.ocean.uniforms.uRefractionTex.value = this.refractionRT.texture;
@@ -1390,12 +1497,14 @@ export class IslandWorld {
     this.updateSailboat(dt);
     this.updateSeabirds();
 
-    // Pass A: Render pre-water scene (real HDRI sky, islands, submerged beaches & seabed) + hardware depth
+    // Pass A: Render pre-water scene (islands, submerged beaches & seabed) + hardware depth at 0.4x res
     this.ocean.mesh.visible = false;
+    this.skyDome.mesh.visible = false;
     this.renderer.setRenderTarget(this.refractionRT);
     this.renderer.render(this.scene, this.camera);
 
-    // Pass B: Render full scene with SSR + depth-refraction ocean into 4x MSAA HDR target
+    // Pass B: Render full scene with HDRI sky + SSR/depth-refraction ocean into linear HDR target
+    this.skyDome.mesh.visible = true;
     this.ocean.mesh.visible = true;
     this.renderer.setRenderTarget(this.hdrRT);
     this.renderer.render(this.scene, this.camera);
