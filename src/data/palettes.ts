@@ -1,236 +1,208 @@
-export type ThemeId = 'day' | 'sunset';
+export type ThemeId = 'dusk' | 'night' | 'day';
 
 export interface StudioPalette {
   id: ThemeId;
-  name: string;
-  shortLabel: string;
+  label: string;
   isDark: boolean;
 
-  // UI Surfaces (Warm Coastal Paper / Twilight Navy)
-  bg: string;
-  surface: string;
-  surface2: string;
-  ink: string;
-  inkMuted: string;
-  lip: string;
-  accent: string;
-  accentHover: string;
-  accentBorder: string;
-  accentShadow: string;
-  accentInk: string;
-  gold: string;
-
-  // 3D Sky, Sun & Atmospheric Haze
+  // Sky & Atmospheric Gradient
   skyZenith: string;
   skyMid: string;
   skyHorizon: string;
   sunColor: string;
+  sunCore: string;
   sunDir: [number, number, number];
   fogColor: string;
-  cloudTop: string;
-  cloudShadow: string;
+  fogDensity: number;
+  starOpacity: number;
 
-  // 3D Ocean Shader
+  // Stylized Ocean
   oceanDeep: string;
   oceanMid: string;
   oceanShallow: string;
   oceanFoam: string;
-  oceanSpecColor: string;
+  oceanGlow: string; // bioluminescent / sunlit ripple accent
+  sunSpecColor: string;
 
-  // 3D Lighting
+  // Basalt Columns & Island Materials
+  basaltWet: string;
+  basaltMid: string;
+  basaltTop: string;
+  sandLight: string;
+  sandWet: string;
+  mossColor: string;
+  accentVermilion: string;
+  architectureLight: string;
+  architectureDark: string;
+  windowGlow: string;
+  windowIntensity: number;
+  beamColor: string;
+  beamOpacity: number;
+
+  // Lighting
   hemiSky: string;
   hemiGround: string;
   hemiIntensity: number;
   keyColor: string;
   keyIntensity: number;
-  fillColor: string;
-  fillIntensity: number;
   rimColor: string;
   rimIntensity: number;
+
+  // Post-processing
   exposure: number;
   bloomStrength: number;
-  windowGlowIntensity: number;
-
-  // Natural Terrain Biomes
-  submergedSand: string;
-  wetSand: string;
-  drySand: string;
-  cliffLight: string;
-  cliffDark: string;
-  grassShadow: string;
-  grassMid: string;
-  grassSunlit: string;
-
-  // Architecture & Props
-  plaster: string;
-  stripeRed: string;
-  terracotta: string;
-  woodWarm: string;
-  woodDark: string;
-  copper: string;
-  stoneLight: string;
-  stoneDark: string;
-  ironDark: string;
-  foliageDeep: string;
-  foliageMid: string;
-  foliageCrown: string;
-  warmGlow: string;
-  aquaGlow: string;
+  saturation: number;
 }
 
-export const PALETTE_ORDER: ThemeId[] = ['day', 'sunset'];
-
-export const STUDIO_PALETTES: Record<ThemeId, StudioPalette> = {
-  day: {
-    id: 'day',
-    name: 'Sunlit Coast',
-    shortLabel: 'DAY',
-    isDark: false,
-
-    bg: '#55A8D8',
-    surface: '#FAF6EE',
-    surface2: '#EFE8DA',
-    ink: '#1A242D',
-    inkMuted: '#5C6B76',
-    lip: '#D6CCB8',
-    accent: '#DF553B',
-    accentHover: '#ED654B',
-    accentBorder: '#B93E27',
-    accentShadow: '#8B2C1B',
-    accentInk: '#FFFBF5',
-    gold: '#F2B84B',
-
-    skyZenith: '#1B6EC2',
-    skyMid: '#55B4EA',
-    skyHorizon: '#DFF3F8',
-    sunColor: '#FFF3CF',
-    sunDir: [14, 7.2, -22],
-    fogColor: '#C5E8F2',
-    cloudTop: '#FFFDF8',
-    cloudShadow: '#9CBFD9',
-
-    oceanDeep: '#094E8A',
-    oceanMid: '#0F7BAE',
-    oceanShallow: '#28D9C5',
-    oceanFoam: '#FCFFFF',
-    oceanSpecColor: '#FFF5D6',
-
-    hemiSky: '#C7EAFF',
-    hemiGround: '#C9AE84',
-    hemiIntensity: 1.1,
-    keyColor: '#FFF2D4',
-    keyIntensity: 2.6,
-    fillColor: '#A8DAFA',
-    fillIntensity: 1.05,
-    rimColor: '#FFE5AD',
-    rimIntensity: 0.65,
-    exposure: 1.05,
-    bloomStrength: 0.24,
-    windowGlowIntensity: 1.15,
-
-    submergedSand: '#C9A86A',
-    wetSand: '#BD965A',
-    drySand: '#F2DBA8',
-    cliffLight: '#BBA992',
-    cliffDark: '#7C7066',
-    grassShadow: '#3D7E3F',
-    grassMid: '#5EA246',
-    grassSunlit: '#92C755',
-
-    plaster: '#FAF4E8',
-    stripeRed: '#D94B38',
-    terracotta: '#CC6242',
-    woodWarm: '#9F6D44',
-    woodDark: '#6A472C',
-    copper: '#4DA390',
-    stoneLight: '#CBC1B1',
-    stoneDark: '#8A8075',
-    ironDark: '#263038',
-    foliageDeep: '#245F3F',
-    foliageMid: '#3C874B',
-    foliageCrown: '#7AB852',
-    warmGlow: '#FFCF6E',
-    aquaGlow: '#52F2DC',
-  },
-
-  sunset: {
-    id: 'sunset',
-    name: 'Golden Dusk',
-    shortLabel: 'SUNSET',
+export const PALETTES: Record<ThemeId, StudioPalette> = {
+  dusk: {
+    id: 'dusk',
+    label: 'DUSK',
     isDark: true,
 
-    bg: '#151E36',
-    surface: '#192236',
-    surface2: '#232F48',
-    ink: '#F8F1E5',
-    inkMuted: '#A8B1C6',
-    lip: '#0B101C',
-    accent: '#F59D4B',
-    accentHover: '#FFAE61',
-    accentBorder: '#C7742B',
-    accentShadow: '#8B4C16',
-    accentInk: '#1A120A',
-    gold: '#FFD074',
+    skyZenith: '#091121',
+    skyMid: '#243454',
+    skyHorizon: '#E97542',
+    sunColor: '#FFB35C',
+    sunCore: '#FFF3D6',
+    sunDir: [0.34, 0.145, -0.93],
+    fogColor: '#5C3B47',
+    fogDensity: 0.0155,
+    starOpacity: 0.32,
 
-    skyZenith: '#101838',
-    skyMid: '#5A4172',
-    skyHorizon: '#F68D58',
-    sunColor: '#FFC970',
-    sunDir: [13, 3.6, -24],
-    fogColor: '#B87266',
-    cloudTop: '#FFD2A6',
-    cloudShadow: '#4D3D66',
+    oceanDeep: '#09192B',
+    oceanMid: '#12334C',
+    oceanShallow: '#1AC6B8',
+    oceanFoam: '#FFE5C8',
+    oceanGlow: '#FF9A56',
+    sunSpecColor: '#FFC478',
 
-    oceanDeep: '#0D2148',
-    oceanMid: '#18446C',
-    oceanShallow: '#288992',
-    oceanFoam: '#FFE0C4',
-    oceanSpecColor: '#FFC273',
+    basaltWet: '#161E2B',
+    basaltMid: '#2A3548',
+    basaltTop: '#4A566B',
+    sandLight: '#E8BC8B',
+    sandWet: '#8C6A4E',
+    mossColor: '#3C6E58',
+    accentVermilion: '#FF4D2E',
+    architectureLight: '#F3E7D3',
+    architectureDark: '#1C2433',
+    windowGlow: '#FFC168',
+    windowIntensity: 3.4,
+    beamColor: '#FFD68A',
+    beamOpacity: 0.24,
 
-    hemiSky: '#8070AA',
-    hemiGround: '#593D44',
-    hemiIntensity: 0.96,
-    keyColor: '#FFA966',
-    keyIntensity: 2.45,
-    fillColor: '#6980C2',
-    fillIntensity: 0.95,
-    rimColor: '#FFC985',
-    rimIntensity: 0.9,
-    exposure: 1.04,
-    bloomStrength: 0.44,
-    windowGlowIntensity: 2.95,
+    hemiSky: '#FFAE75',
+    hemiGround: '#16283D',
+    hemiIntensity: 0.85,
+    keyColor: '#FFA45B',
+    keyIntensity: 2.6,
+    rimColor: '#48D6D2',
+    rimIntensity: 1.1,
 
-    submergedSand: '#7A6355',
-    wetSand: '#8F6A52',
-    drySand: '#DFB68A',
-    cliffLight: '#998276',
-    cliffDark: '#594C57',
-    grassShadow: '#264E46',
-    grassMid: '#44764B',
-    grassSunlit: '#7CA354',
+    exposure: 1.06,
+    bloomStrength: 0.42,
+    saturation: 1.14,
+  },
 
-    plaster: '#EFE1CF',
-    stripeRed: '#D4493B',
-    terracotta: '#C15B3E',
-    woodWarm: '#8C5B3B',
-    woodDark: '#543525',
-    copper: '#3C887E',
-    stoneLight: '#A89A90',
-    stoneDark: '#6A6064',
-    ironDark: '#1E2534',
-    foliageDeep: '#1A443E',
-    foliageMid: '#2D664B',
-    foliageCrown: '#638F4D',
-    warmGlow: '#FFCA64',
-    aquaGlow: '#61F0D8',
+  night: {
+    id: 'night',
+    label: 'NIGHT',
+    isDark: true,
+
+    skyZenith: '#03060E',
+    skyMid: '#0A182B',
+    skyHorizon: '#123A4F',
+    sunColor: '#9CEBFF',
+    sunCore: '#F0FCFF',
+    sunDir: [0.28, 0.22, -0.93],
+    fogColor: '#0A2133',
+    fogDensity: 0.0165,
+    starOpacity: 0.95,
+
+    oceanDeep: '#040B16',
+    oceanMid: '#092236',
+    oceanShallow: '#14E6C8',
+    oceanFoam: '#79FFF0',
+    oceanGlow: '#2CEAA3',
+    sunSpecColor: '#A0F4FF',
+
+    basaltWet: '#0B131E',
+    basaltMid: '#182436',
+    basaltTop: '#293B52',
+    sandLight: '#6B7E8C',
+    sandWet: '#2B3E4D',
+    mossColor: '#1E524E',
+    accentVermilion: '#FF4D2E',
+    architectureLight: '#C5D8E6',
+    architectureDark: '#101824',
+    windowGlow: '#FFB84D',
+    windowIntensity: 4.5,
+    beamColor: '#FFE19E',
+    beamOpacity: 0.36,
+
+    hemiSky: '#3CA4C7',
+    hemiGround: '#07121F',
+    hemiIntensity: 0.72,
+    keyColor: '#8EDBFF',
+    keyIntensity: 1.65,
+    rimColor: '#2CEAA3',
+    rimIntensity: 1.35,
+
+    exposure: 1.08,
+    bloomStrength: 0.56,
+    saturation: 1.18,
+  },
+
+  day: {
+    id: 'day',
+    label: 'DAY',
+    isDark: false,
+
+    skyZenith: '#184F82',
+    skyMid: '#599EC9',
+    skyHorizon: '#EDE6D8',
+    sunColor: '#FFF0C8',
+    sunCore: '#FFFFFF',
+    sunDir: [0.42, 0.42, -0.8],
+    fogColor: '#B8D4E0',
+    fogDensity: 0.0115,
+    starOpacity: 0.0,
+
+    oceanDeep: '#0B355C',
+    oceanMid: '#14628A',
+    oceanShallow: '#21D4C4',
+    oceanFoam: '#FFFFFF',
+    oceanGlow: '#6DF7E8',
+    sunSpecColor: '#FFF7E0',
+
+    basaltWet: '#24313D',
+    basaltMid: '#465666',
+    basaltTop: '#6C7D8C',
+    sandLight: '#F0D5A8',
+    sandWet: '#B09268',
+    mossColor: '#4A8C5E',
+    accentVermilion: '#E83E25',
+    architectureLight: '#FAF5EB',
+    architectureDark: '#232F3D',
+    windowGlow: '#FFD580',
+    windowIntensity: 1.2,
+    beamColor: '#FFF0C4',
+    beamOpacity: 0.0,
+
+    hemiSky: '#D6EEFF',
+    hemiGround: '#3E5B6B',
+    hemiIntensity: 1.05,
+    keyColor: '#FFF2DC',
+    keyIntensity: 2.75,
+    rimColor: '#7BE8DF',
+    rimIntensity: 0.75,
+
+    exposure: 1.0,
+    bloomStrength: 0.24,
+    saturation: 1.08,
   },
 };
 
-export function getPalette(theme: ThemeId): StudioPalette {
-  return STUDIO_PALETTES[theme];
-}
-
-export function getNextTheme(current: ThemeId): ThemeId {
-  const idx = PALETTE_ORDER.indexOf(current);
-  return PALETTE_ORDER[(idx + 1) % PALETTE_ORDER.length];
+export function getPalette(id: ThemeId): StudioPalette {
+  return PALETTES[id];
 }

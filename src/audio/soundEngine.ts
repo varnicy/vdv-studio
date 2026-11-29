@@ -336,6 +336,66 @@ class SoundEngine {
     }
   }
 
+  /** Tactile proximity metal-detector tick as the cursor sweeps near a buried relic */
+  public detectorPing(proximity01: number): void {
+    const ctx = this.getReadyCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const p = Math.max(0, Math.min(1, proximity01));
+    const freq = 340 + p * 640;
+
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, now);
+    osc.frequency.exponentialRampToValueAtTime(freq * 1.12, now + 0.045);
+
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.045 + p * 0.075, now + 0.004);
+    gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.068);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.075);
+  }
+
+  /** Deep lubed thock + warm brass chime when excavating a buried relic on Shore Sweeper */
+  public relicUnearth(index: number): void {
+    this.haptic([12, 22, 16]);
+    this.triggerLubedKey({
+      pitch: 0.94,
+      gain: 0.65,
+      bodyStartHz: 150,
+      bodyEndHz: 52,
+      foamHz: 460,
+      bodyMs: 68,
+      withUpstroke: true,
+    });
+    const ctx = this.getReadyCtx();
+    if (!ctx) return;
+    const notes = [523.25, 659.25, 783.99, 880.0, 1046.5];
+    const base = notes[index % notes.length];
+    const now = ctx.currentTime;
+    for (let i = 0; i < 2; i++) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(1600, now + i * 0.055);
+      osc.frequency.setValueAtTime(base * (i === 0 ? 1 : 1.5), now + i * 0.055);
+      gain.gain.setValueAtTime(0.0001, now + i * 0.055);
+      gain.gain.linearRampToValueAtTime(0.095 - i * 0.02, now + i * 0.055 + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0006, now + i * 0.055 + 0.34);
+      osc.connect(lp);
+      lp.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + i * 0.055);
+      osc.stop(now + i * 0.055 + 0.36);
+    }
+  }
+
   /** Micro-haptics on supported touch devices */
   public haptic(pattern: number | number[]): void {
     if (!this.enabled) return;
