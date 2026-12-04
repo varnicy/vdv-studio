@@ -1,23 +1,1027 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <title>VDV — Independent Game Studio</title>
-    <meta
-      name="description"
-      content="VDV is an independent game studio crafting tactile worlds for Steam and mobile — starting with Shore Sweeper."
-    />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&family=Syne:wght@700;800&display=swap"
-      rel="stylesheet"
-    />
-  </head>
-  <body data-theme="dusk">
-    <div id="canvas-root" aria-label="VDV Interactive 3D Basalt Archipelago"></div>
-    <div id="ui-root"></div>
-    <script type="module" src="/src/main.ts"></script>
-  </body>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="only light">
+  <title>VDV</title>
+  <meta name="description" content="VDV is a small game studio. We make games that feel good in your hands. Our first is Shore Sweeper.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230a4f8c'/%3E%3Cpath d='M16 4l2.9 9.1L28 16l-9.1 2.9L16 28l-2.9-9.1L4 16l9.1-2.9z' fill='%23ffc93c'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,400&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;1,8..60,400&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      /* Shore Sweeper island palette on warm dry-sand paper */
+      --rim: #0a4f8c;
+      --paper: #fdf6e6;
+      --ink: #12324a;
+      --ink-soft: #35546a;
+      --heading: #0d6684;
+      --sea: #2fb8d6;
+      --shallows: #5fe0d2;
+      --poppy: #ef5a24;
+      --gold: #e5a920;
+      --muted: #5b7485;
+      --select: #ffe399;
+
+      --frame: clamp(7px, .82vw, 24px);
+      --u: .078125vw;
+      --body-size: max(18px, calc(24 * var(--u)));
+      --name-size: max(44px, calc(68 * var(--u)));
+      --h1-size: max(38px, calc(64 * var(--u)));
+      --h2-size: max(27px, calc(39 * var(--u)));
+      --arrow: max(17px, calc(21 * var(--u)));
+
+      --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='256' height='256'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.06 0 0 0 0 0.14 0 0 0 0 0.22 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    }
+
+    * { box-sizing: border-box; }
+    html {
+      background: var(--grain) repeat, var(--rim);
+      scrollbar-width: none;
+      overscroll-behavior-y: none;
+      -webkit-text-size-adjust: 100%;
+      scroll-behavior: smooth;
+    }
+    html::-webkit-scrollbar { display: none; }
+
+    body {
+      margin: 0;
+      color: var(--ink);
+      font-family: "Source Serif 4", Georgia, serif;
+      font-optical-sizing: auto;
+      -webkit-font-smoothing: antialiased;
+    }
+    ::selection { background: var(--select); color: var(--ink); }
+
+    /* Fixed deep-sea frame and warm dry-sand paper sheet */
+    .frame {
+      position: fixed;
+      inset: var(--frame);
+      z-index: 0;
+      pointer-events: none;
+    }
+    .paper {
+      position: relative;
+      height: 100%;
+      background:
+        radial-gradient(ellipse 68% 50% at 82% 8%, rgba(255, 224, 146, .26), rgba(255, 224, 146, 0) 68%),
+        radial-gradient(ellipse 75% 44% at 18% 96%, rgba(95, 224, 210, .11), rgba(95, 224, 210, 0) 64%),
+        linear-gradient(180deg, #fef9ec 0%, var(--paper) 54%, #faf0d8 100%);
+      overflow: hidden;
+      isolation: isolate;
+    }
+    .paper::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: 4;
+      background: var(--grain) repeat;
+      background-size: 256px 256px;
+      opacity: .11;
+      mix-blend-mode: multiply;
+      pointer-events: none;
+    }
+
+    /* Subtle nautical survey / cartographer's hairlines etched into the sand paper */
+    .chart {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      will-change: opacity, transform;
+    }
+
+    .edge {
+      position: fixed;
+      z-index: 10;
+      background: var(--grain) repeat, var(--rim);
+      pointer-events: none;
+    }
+    .edge.t { top: 0; left: 0; right: 0; height: var(--frame); }
+    .edge.b { bottom: 0; left: 0; right: 0; height: var(--frame); }
+    .edge.l { top: 0; bottom: 0; left: 0; width: var(--frame); }
+    .edge.r { top: 0; bottom: 0; right: 0; width: var(--frame); }
+
+    /* Opening interactive specimen table */
+    .hero {
+      position: relative;
+      z-index: 3;
+      height: 100svh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: var(--ink);
+      overflow: hidden;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    .masthead {
+      position: relative;
+      z-index: 4;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: max(9px, calc(11 * var(--u)));
+      will-change: opacity, transform;
+      pointer-events: none;
+    }
+    .masthead a { pointer-events: auto; }
+    .identity {
+      font-family: "Fraunces", Georgia, serif;
+      font-weight: 500;
+      font-size: var(--name-size);
+      line-height: .98;
+      letter-spacing: -.015em;
+      color: var(--ink);
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .tagline {
+      margin: 0;
+      font-family: "Courier Prime", monospace;
+      font-size: max(12.5px, calc(14 * var(--u)));
+      letter-spacing: .14em;
+      text-transform: lowercase;
+      color: var(--muted);
+    }
+    .read {
+      color: var(--heading);
+      padding: 8px 18px;
+      margin-top: 4px;
+      display: block;
+      transition: transform .28s cubic-bezier(.22, 1, .36, 1), color .2s ease;
+      cursor: pointer;
+    }
+    .read:hover {
+      transform: translateY(4px);
+      color: var(--poppy);
+    }
+    .read svg {
+      width: var(--arrow);
+      height: auto;
+      display: block;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.1;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    /* Specimen props layer */
+    .table {
+      position: absolute;
+      inset: var(--frame);
+      z-index: 2;
+      pointer-events: none;
+      will-change: opacity;
+    }
+    .prop {
+      position: absolute;
+      left: var(--x);
+      top: var(--y);
+      width: var(--w);
+      transform-origin: 0 0;
+      pointer-events: none;
+      will-change: transform;
+      z-index: 2;
+    }
+    .prop-inner {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      pointer-events: auto;
+      cursor: grab;
+      touch-action: none;
+      transform: translate(-50%, -50%) rotate(var(--r, 0deg));
+      transition: transform .3s cubic-bezier(.22, 1, .36, 1);
+    }
+    .prop.dragging .prop-inner {
+      cursor: grabbing;
+      transform: translate(-50%, -50%) rotate(calc(var(--r, 0deg) + var(--drag-tilt, 0deg))) scale(1.11) translateY(-8px);
+      transition: transform .08s linear;
+    }
+    .prop img {
+      display: block;
+      width: 100%;
+      height: auto;
+      user-select: none;
+      -webkit-user-drag: none;
+      pointer-events: none;
+      filter:
+        drop-shadow(0 14px 18px rgba(18, 50, 74, .18))
+        drop-shadow(0 3px 6px rgba(18, 50, 74, .10));
+      transition: filter .28s cubic-bezier(.22, 1, .36, 1);
+    }
+    .prop:not(.dragging) .prop-inner:hover {
+      transform: translate(-50%, -50%) rotate(calc(var(--r, 0deg) * 0.5)) scale(1.06) translateY(-4px);
+    }
+    .prop:not(.dragging) .prop-inner:hover img {
+      filter:
+        drop-shadow(0 22px 26px rgba(18, 50, 74, .23))
+        drop-shadow(0 5px 9px rgba(18, 50, 74, .12));
+    }
+    .prop.dragging img {
+      filter:
+        drop-shadow(0 32px 34px rgba(18, 50, 74, .25))
+        drop-shadow(0 10px 14px rgba(18, 50, 74, .12));
+    }
+
+    /* Tiny museum specimen label revealed on calm hover */
+    .prop-label {
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 50%;
+      transform: translateX(-50%) translateY(4px);
+      white-space: nowrap;
+      font-family: "Courier Prime", monospace;
+      font-size: 11px;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      color: var(--heading);
+      background: rgba(253, 246, 230, .92);
+      border: 1px solid rgba(13, 102, 132, .16);
+      padding: 2px 8px;
+      border-radius: 999px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .2s ease, transform .2s ease;
+    }
+    .prop:not(.dragging) .prop-inner:hover .prop-label {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Curated desktop composition around the central VDV clearing */
+    .prop.p-detector  { --x: 11%;   --y: 44%; --w: clamp(165px, 19vw, 272px); --r: -4deg; }
+    .prop.p-compass   { --x: 30%;   --y: 17%; --w: clamp(104px, 10.8vw, 152px); --r: -8deg; }
+    .prop.p-doubloon  { --x: 52%;   --y: 13%; --w: clamp(68px,  6.8vw,  98px);  --r: 10deg; }
+    .prop.p-key       { --x: 69%;   --y: 20%; --w: clamp(74px,  7.4vw, 106px);  --r: 22deg; }
+    .prop.p-sunmask   { --x: 84%;   --y: 25%; --w: clamp(128px, 13.8vw, 196px); --r: 7deg; }
+    .prop.p-watch     { --x: 88%;   --y: 59%; --w: clamp(102px, 10.6vw, 150px); --r: -7deg; }
+    .prop.p-crown     { --x: 74%;   --y: 83%; --w: clamp(124px, 13.2vw, 186px); --r: 5deg; }
+    .prop.p-ring      { --x: 56%;   --y: 85%; --w: clamp(66px,  6.6vw,  96px);  --r: -12deg; }
+    .prop.p-spyglass  { --x: 37%;   --y: 84%; --w: clamp(120px, 12.6vw, 178px); --r: -6deg; }
+    .prop.p-chest     { --x: 18%;   --y: 80%; --w: clamp(114px, 11.8vw, 166px); --r: -5deg; }
+
+    .hint {
+      position: absolute;
+      bottom: calc(var(--frame) + 14px);
+      z-index: 4;
+      font-family: "Courier Prime", monospace;
+      font-size: 11.5px;
+      letter-spacing: .08em;
+      color: rgba(18, 50, 74, .46);
+      pointer-events: none;
+      transition: opacity .6s ease;
+    }
+    .hint.off { opacity: 0; }
+
+    /* Editorial reading column */
+    .copy {
+      position: relative;
+      z-index: 3;
+      width: calc(100% - clamp(48px, calc(40vw - 234px), 24%));
+      max-width: 39em;
+      margin: 0 auto;
+      padding: max(96px, calc(128 * var(--u))) 0 max(108px, calc(120 * var(--u)));
+      font-size: var(--body-size);
+      line-height: 1.66;
+      text-wrap: pretty;
+    }
+    h1, h2 {
+      font-family: "Fraunces", Georgia, serif;
+      font-weight: 400;
+    }
+    h1 {
+      font-size: var(--h1-size);
+      max-width: 12.2em;
+      margin: 0 auto;
+      line-height: 1.13;
+      letter-spacing: -.022em;
+      text-align: center;
+      text-wrap: balance;
+      color: var(--ink);
+    }
+    h1 em {
+      font-style: italic;
+      color: var(--poppy);
+    }
+    h2 {
+      font-size: var(--h2-size);
+      line-height: 1.18;
+      letter-spacing: -.018em;
+      margin: 0 0 .72em;
+      color: var(--heading);
+    }
+    p {
+      margin: 0 0 1.05em;
+      color: var(--ink);
+    }
+    section > p:last-child { margin-bottom: 0; }
+
+    /* Minimal coastal compass divider */
+    .divider {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      margin: max(62px, calc(90 * var(--u))) auto;
+      width: min(220px, 56%);
+      color: var(--sea);
+    }
+    .divider::before,
+    .divider::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(47, 184, 214, .45), transparent);
+    }
+    .divider svg {
+      width: 14px;
+      height: 14px;
+      flex: none;
+      fill: var(--gold);
+      opacity: .85;
+    }
+
+    a {
+      color: inherit;
+      text-decoration-thickness: .055em;
+      text-underline-offset: .22em;
+      text-decoration-color: rgba(47, 184, 214, .7);
+      transition: text-decoration-color .2s ease, color .2s ease;
+    }
+    a:hover {
+      text-decoration-color: var(--poppy);
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      font-family: "Courier Prime", monospace;
+      font-weight: 700;
+      font-size: .62em;
+      letter-spacing: .04em;
+      line-height: 1.4;
+      padding: .28em .82em;
+      border-radius: 999px;
+      background: rgba(255, 223, 134, .44);
+      border: 1px solid rgba(212, 152, 24, .28);
+      color: #7c4d0f;
+    }
+    .pill.sea {
+      background: rgba(95, 224, 210, .24);
+      border-color: rgba(13, 102, 132, .20);
+      color: #0d5d6d;
+    }
+
+    .game { margin-top: 1.45em; }
+    .game-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: .5em 1em;
+      margin-bottom: .5em;
+    }
+    .game h3 {
+      font-family: "Fraunces", Georgia, serif;
+      font-weight: 600;
+      font-size: 1.28em;
+      margin: 0;
+      letter-spacing: -.015em;
+      color: var(--ink);
+    }
+    .shot {
+      margin: 0;
+      padding: 6px;
+      border-radius: 16px;
+      background: rgba(255, 252, 244, .85);
+      border: 1px solid rgba(10, 79, 140, .11);
+      box-shadow:
+        0 24px 48px -28px rgba(10, 79, 140, .42),
+        0 2px 8px -2px rgba(18, 50, 74, .08);
+      overflow: hidden;
+    }
+    .shot img {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 1600 / 653;
+      object-fit: cover;
+      border-radius: 11px;
+      transition: transform .6s cubic-bezier(.22, 1, .36, 1);
+    }
+    .shot:hover img {
+      transform: scale(1.015);
+    }
+    .gallery {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      margin: 0 0 1.25em;
+    }
+    .gallery-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+    .gallery-row .shot {
+      padding: 5px;
+      border-radius: 14px;
+    }
+    .gallery-row .shot img {
+      aspect-ratio: 16 / 10;
+      border-radius: 9px;
+    }
+    .tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .45em;
+    }
+
+    .contact {
+      text-align: center;
+      font-size: .86em;
+      line-height: 1.75;
+      color: var(--ink-soft);
+      padding-bottom: .8em;
+    }
+    .back-top {
+      display: inline-block;
+      font-family: "Courier Prime", monospace;
+      font-size: .78em;
+      letter-spacing: .08em;
+      text-transform: lowercase;
+      color: var(--muted);
+      text-decoration: none;
+    }
+    .back-top:hover { color: var(--heading); }
+
+    @media (max-width: 760px) {
+      :root { --frame: 6px; --body-size: 18px; }
+      .prop.p-compass  { --x: 20%; --y: 16%; --w: 28vw; --r: -8deg; }
+      .prop.p-doubloon { --x: 52%; --y: 11%; --w: 17vw; --r: 10deg; }
+      .prop.p-sunmask  { --x: 80%; --y: 18%; --w: 32vw; --r: 7deg; }
+      .prop.p-detector { --x: 18%; --y: 74%; --w: 36vw; --r: -5deg; }
+      .prop.p-crown    { --x: 78%; --y: 74%; --w: 32vw; --r: 6deg; }
+      .prop.p-ring     { --x: 51%; --y: 86%; --w: 17vw; --r: -12deg; }
+      .prop.p-watch    { --x: 84%; --y: 89%; --w: 22vw; --r: -6deg; }
+      .prop.p-chest,
+      .prop.p-spyglass,
+      .prop.p-key      { display: none; }
+
+      .copy { width: calc(100% - 44px); padding-top: 84px; }
+      h1 { font-size: clamp(32px, 8.6vw, 44px); }
+      h2 { font-size: 27px; }
+      .gallery-row { grid-template-columns: 1fr; }
+      .game-head { flex-direction: column; gap: .45em; }
+      .contact { font-size: 15px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="frame" aria-hidden="true">
+    <div class="paper">
+      <svg class="chart" id="chart" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice">
+        <g stroke="#0d6684" fill="none" opacity="0.09">
+          <circle cx="600" cy="400" r="188" stroke-width="1"/>
+          <circle cx="600" cy="400" r="295" stroke-width="0.9" stroke-dasharray="3 7"/>
+          <circle cx="600" cy="400" r="425" stroke-width="0.8"/>
+          <line x1="600" y1="70"  x2="600" y2="172" stroke-width="0.9"/>
+          <line x1="600" y1="628" x2="600" y2="730" stroke-width="0.9"/>
+          <line x1="160" y1="400" x2="365" y2="400" stroke-width="0.9"/>
+          <line x1="835" y1="400" x2="1040" y2="400" stroke-width="0.9"/>
+        </g>
+      </svg>
+    </div>
+  </div>
+
+  <header class="hero" id="hero">
+    <div class="table" id="table">
+      <div class="prop p-detector" data-depth="18" data-outx="-1" data-outy="0">
+        <div class="prop-inner">
+          <img src="assets/props/detector.png" alt="Treasure Hunter metal detector from Shore Sweeper" width="463" height="540">
+          <span class="prop-label">Treasure Hunter</span>
+        </div>
+      </div>
+      <div class="prop p-compass" data-depth="14" data-outx="-0.8" data-outy="-0.9">
+        <div class="prop-inner">
+          <img src="assets/props/compass.png" alt="Ship's compass from Shore Sweeper" width="420" height="377">
+          <span class="prop-label">Ship's Compass</span>
+        </div>
+      </div>
+      <div class="prop p-doubloon" data-depth="22" data-outx="0.2" data-outy="-1">
+        <div class="prop-inner">
+          <img src="assets/props/doubloon.png" alt="Gold doubloon from Shore Sweeper" width="270" height="300">
+          <span class="prop-label">Gold Doubloon</span>
+        </div>
+      </div>
+      <div class="prop p-key" data-depth="12" data-outx="0.6" data-outy="-0.8">
+        <div class="prop-inner">
+          <img src="assets/props/key.png" alt="Skeleton key from Shore Sweeper" width="360" height="346">
+          <span class="prop-label">Skeleton Key</span>
+        </div>
+      </div>
+      <div class="prop p-sunmask" data-depth="19" data-outx="1" data-outy="-0.7">
+        <div class="prop-inner">
+          <img src="assets/props/sun-mask.png" alt="Sun mask from Shore Sweeper" width="376" height="440">
+          <span class="prop-label">Sun Mask</span>
+        </div>
+      </div>
+      <div class="prop p-watch" data-depth="15" data-outx="1" data-outy="0.2">
+        <div class="prop-inner">
+          <img src="assets/props/watch.png" alt="Pocket watch from Shore Sweeper" width="344" height="380">
+          <span class="prop-label">Pocket Watch</span>
+        </div>
+      </div>
+      <div class="prop p-crown" data-depth="20" data-outx="0.8" data-outy="0.9">
+        <div class="prop-inner">
+          <img src="assets/props/crown.png" alt="Gold crown from Shore Sweeper" width="420" height="348">
+          <span class="prop-label">Gold Crown</span>
+        </div>
+      </div>
+      <div class="prop p-ring" data-depth="24" data-outx="0.3" data-outy="1">
+        <div class="prop-inner">
+          <img src="assets/props/ruby-ring.png" alt="Ruby ring from Shore Sweeper" width="248" height="320">
+          <span class="prop-label">Ruby Ring</span>
+        </div>
+      </div>
+      <div class="prop p-spyglass" data-depth="16" data-outx="-0.3" data-outy="1">
+        <div class="prop-inner">
+          <img src="assets/props/spyglass.png" alt="Brass spyglass from Shore Sweeper" width="420" height="321">
+          <span class="prop-label">Spyglass</span>
+        </div>
+      </div>
+      <div class="prop p-chest" data-depth="14" data-outx="-0.85" data-outy="0.85">
+        <div class="prop-inner">
+          <img src="assets/props/chest.png" alt="Captain's chest from Shore Sweeper" width="420" height="383">
+          <span class="prop-label">Captain's Chest</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="masthead" id="masthead">
+      <a class="identity" href="#top" id="top">VDV</a>
+      <p class="tagline">a small game studio</p>
+      <a class="read" href="#text" aria-label="Read the page">
+        <svg viewBox="0 0 16 30" width="16" height="30" aria-hidden="true"><path d="M8 2v23M3 20l5 5 5-5"/></svg>
+      </a>
+    </div>
+
+    <span class="hint" id="hint">drag the finds around</span>
+  </header>
+
+  <main class="copy" id="text">
+    <h1>We make games that <em>feel good</em> in your hands.</h1>
+
+    <div class="divider" aria-hidden="true">
+      <svg viewBox="0 0 16 16"><path d="M8 0l2.1 5.9L16 8l-5.9 2.1L8 16l-2.1-5.9L0 8l5.9-2.1z"/></svg>
+    </div>
+
+    <section>
+      <h2>What are we up to?</h2>
+      <p>VDV is a small studio. Our first job is to be really good at this and make the best experiences we can. Our second is to have fun doing it.</p>
+      <p>What we care about most is feel: jobs you actually do with your hands, small physics that are satisfying to poke at, the weight of a tool and the clink when it hits metal. Feel only comes from playing something, saying what's wrong and changing it, over and over. That's how we work.</p>
+    </section>
+
+    <div class="divider" aria-hidden="true">
+      <svg viewBox="0 0 16 16"><path d="M8 0l2.1 5.9L16 8l-5.9 2.1L8 16l-2.1-5.9L0 8l5.9-2.1z"/></svg>
+    </div>
+
+    <section>
+      <h2>Games</h2>
+      <p>Our first one is out on the beach.</p>
+      <article class="game">
+        <div class="gallery">
+          <figure class="shot">
+            <img src="assets/shore-sweeper.jpg" alt="A sunny tropical island in Shore Sweeper: tall grass, palm trees, a white sand beach, and a red and gold metal detector held in the player's hand." width="1600" height="653">
+          </figure>
+          <div class="gallery-row">
+            <figure class="shot">
+              <img src="assets/shore-sweeper-digging.jpg" alt="Digging up an antique brass pocket watch from a crater in sunlit beach sand with a blue toy trowel and yellow metal detector nearby." width="1280" height="800">
+            </figure>
+            <figure class="shot">
+              <img src="assets/shore-sweeper-underwater.jpg" alt="Sweeping an underwater kelp forest and coral reef in Shore Sweeper with a yellow waterproof metal detector." width="1280" height="800">
+            </figure>
+          </div>
+        </div>
+        <div class="game-head">
+          <h3>Shore Sweeper</h3>
+          <div class="tags">
+            <span class="pill">In development</span>
+            <span class="pill sea">Steam page coming soon</span>
+          </div>
+        </div>
+        <p>Washed ashore with a rusty metal detector and a toy trowel. Follow the beep, dig it up by hand, scrub it clean and sell it. Work up from beach junk to sunken treasure, robot diggers and a $1,000,000 rescue beacon.</p>
+      </article>
+    </section>
+
+    <div class="divider" aria-hidden="true">
+      <svg viewBox="0 0 16 16"><path d="M8 0l2.1 5.9L16 8l-5.9 2.1L8 16l-2.1-5.9L0 8l5.9-2.1z"/></svg>
+    </div>
+
+    <footer class="contact">
+      <a class="back-top" href="#top" id="back-top">&uarr; back to the table</a>
+    </footer>
+  </main>
+
+  <div class="edge t" aria-hidden="true"></div>
+  <div class="edge b" aria-hidden="true"></div>
+  <div class="edge l" aria-hidden="true"></div>
+  <div class="edge r" aria-hidden="true"></div>
+
+  <script>
+  (() => {
+    const hero = document.getElementById('hero');
+    const table = document.getElementById('table');
+    const chart = document.getElementById('chart');
+    const masthead = document.getElementById('masthead');
+    const hint = document.getElementById('hint');
+    const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    const smoothstep = (a, b, x) => {
+      const t = clamp((x - a) / (b - a), 0, 1);
+      return t * t * (3 - 2 * t);
+    };
+
+    // Each in-game prop has frame-rate-independent drag, toss inertia, soft collisions & clean bounds
+    const props = Array.from(document.querySelectorAll('.prop')).map((el, i) => ({
+      el,
+      inner: el.querySelector('.prop-inner'),
+      img: el.querySelector('img'),
+      depth: Number(el.dataset.depth || 16),
+      outX: Number(el.dataset.outx || 0),
+      outY: Number(el.dataset.outy || 0),
+      // Cached resting layout inside .table (avoids layout thrashing in RAF)
+      baseX: 0, baseY: 0, halfW: 50, halfH: 50, radius: 48, active: true,
+      // Physics state (px and px/sec)
+      ox: 0, oy: 0,
+      targetOx: 0, targetOy: 0,
+      vx: 0, vy: 0,
+      spin: 0, omega: 0,
+      // Smooth parallax & bob offsets (absorbed cleanly on pickup -> zero jump!)
+      px: 0, py: 0, bob: 0,
+      anchorPtrX: 0, anchorPtrY: 0,
+      returning: false,
+      dragging: false,
+      pointerId: null,
+      grabStartX: 0, grabStartY: 0, grabBaseOx: 0, grabBaseOy: 0,
+      samples: [],
+      ph: i * 1.13
+    }));
+
+    const ptr = { tx: 0, ty: 0, x: 0, y: 0 };
+    let tableW = 0, tableH = 0;
+    let scrollP = 0, raf = 0, visible = true;
+    let t0 = performance.now(), lastNow = t0, topZ = 10;
+
+    function measureLayout() {
+      const tb = table.getBoundingClientRect();
+      tableW = tb.width;
+      tableH = tb.height;
+      for (const p of props) {
+        const style = getComputedStyle(p.el);
+        p.active = style.display !== 'none';
+        if (!p.active) continue;
+        // Read resting anchor directly from layout without transform interference
+        p.baseX = p.el.offsetLeft;
+        p.baseY = p.el.offsetTop;
+        const w = p.el.offsetWidth || 100;
+        const aspect = (p.img.naturalWidth && p.img.naturalHeight)
+          ? (p.img.naturalHeight / p.img.naturalWidth)
+          : (Number(p.img.getAttribute('height')) / Number(p.img.getAttribute('width')) || 1);
+        const h = w * aspect;
+        p.halfW = w * 0.44;
+        p.halfH = h * 0.44;
+        p.radius = Math.min(w, h) * 0.36;
+        // Clamp existing offset if viewport shrunk
+        clampToTable(p, false);
+      }
+    }
+
+    function clampToTable(p, bounce) {
+      if (!tableW || !tableH) return;
+      const pad = 12;
+      const minOx = pad + p.halfW - p.baseX;
+      const maxOx = tableW - pad - p.halfW - p.baseX;
+      const minOy = pad + p.halfH - p.baseY;
+      const maxOy = tableH - pad - p.halfH - p.baseY;
+      if (minOx <= maxOx) {
+        if (p.ox < minOx) {
+          p.ox = minOx;
+          if (bounce && p.vx < 0) { p.vx = -p.vx * 0.5; p.omega += p.vy * 0.002; }
+        } else if (p.ox > maxOx) {
+          p.ox = maxOx;
+          if (bounce && p.vx > 0) { p.vx = -p.vx * 0.5; p.omega -= p.vy * 0.002; }
+        }
+      }
+      if (minOy <= maxOy) {
+        if (p.oy < minOy) {
+          p.oy = minOy;
+          if (bounce && p.vy < 0) { p.vy = -p.vy * 0.5; p.omega -= p.vx * 0.002; }
+        } else if (p.oy > maxOy) {
+          p.oy = maxOy;
+          if (bounce && p.vy > 0) { p.vy = -p.vy * 0.5; p.omega += p.vx * 0.002; }
+        }
+      }
+    }
+
+    function releaseProp(p) {
+      if (!p.dragging) return;
+      p.dragging = false;
+      p.el.classList.remove('dragging');
+      p.el.style.setProperty('--drag-tilt', '0deg');
+      if (p.pointerId !== null) {
+        try { p.inner.releasePointerCapture(p.pointerId); } catch {}
+        p.pointerId = null;
+      }
+
+      // Compute true time-based release velocity from recent samples (<= 90ms old)
+      const now = performance.now();
+      const recent = p.samples.filter(s => now - s.t <= 90);
+      if (recent.length >= 2) {
+        const first = recent[0];
+        const last = recent[recent.length - 1];
+        const span = (last.t - first.t) / 1000;
+        if (span > 0.008 && (now - last.t) < 65) {
+          p.vx = clamp((last.x - first.x) / span, -1400, 1400);
+          p.vy = clamp((last.y - first.y) / span, -1400, 1400);
+          p.omega = clamp(p.vx * 0.0025, -4, 4);
+        } else {
+          p.vx = 0; p.vy = 0;
+        }
+      } else {
+        p.vx = 0; p.vy = 0;
+      }
+      p.samples.length = 0;
+
+      // Anchor parallax to current cursor so release has ZERO visual jump
+      p.anchorPtrX = ptr.x;
+      p.anchorPtrY = ptr.y;
+      start();
+    }
+
+    function releaseAll() {
+      for (const p of props) releaseProp(p);
+    }
+
+    // Tactile pick-up & toss handlers (bound to .prop-inner so hitbox matches visible prop)
+    for (const p of props) {
+      p.inner.addEventListener('pointerdown', e => {
+        if (e.button !== 0 && e.pointerType === 'mouse') return;
+        e.preventDefault();
+        if (!tableW) measureLayout();
+        // Absorb current parallax & bob into ox/oy -> 0.00px jump on grab
+        p.ox += p.px;
+        p.oy += p.py + p.bob;
+        p.px = 0;
+        p.py = 0;
+        p.bob = 0;
+        p.returning = false;
+        p.dragging = true;
+        p.vx = 0;
+        p.vy = 0;
+        p.omega = 0;
+        p.targetOx = p.ox;
+        p.targetOy = p.oy;
+        p.grabStartX = e.clientX;
+        p.grabStartY = e.clientY;
+        p.grabBaseOx = p.ox;
+        p.grabBaseOy = p.oy;
+        p.samples = [{ x: e.clientX, y: e.clientY, t: performance.now() }];
+        p.pointerId = e.pointerId;
+        p.el.classList.add('dragging');
+        p.el.style.zIndex = String(++topZ);
+        try { p.inner.setPointerCapture(e.pointerId); } catch {}
+        hint.classList.add('off');
+        start();
+      });
+
+      p.inner.addEventListener('pointermove', e => {
+        if (!p.dragging || e.pointerId !== p.pointerId) return;
+        const now = performance.now();
+        p.targetOx = p.grabBaseOx + (e.clientX - p.grabStartX);
+        p.targetOy = p.grabBaseOy + (e.clientY - p.grabStartY);
+        p.samples.push({ x: e.clientX, y: e.clientY, t: now });
+        if (p.samples.length > 10) p.samples.shift();
+      });
+
+      p.inner.addEventListener('pointerup', e => {
+        if (e.pointerId === p.pointerId) releaseProp(p);
+      });
+      p.inner.addEventListener('pointercancel', e => {
+        if (e.pointerId === p.pointerId) releaseProp(p);
+      });
+      p.inner.addEventListener('lostpointercapture', () => releaseProp(p));
+    }
+
+    addEventListener('blur', releaseAll);
+
+    hero.addEventListener('pointermove', e => {
+      if (reduceMotion) return;
+      ptr.tx = (e.clientX / innerWidth - 0.5) * 2;
+      ptr.ty = (e.clientY / innerHeight - 0.5) * 2;
+    });
+    hero.addEventListener('pointerleave', () => { ptr.tx = 0; ptr.ty = 0; });
+
+    function tick(now) {
+      raf = 0;
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastNow) / 1000));
+      lastNow = now;
+      const t = (now - t0) / 1000;
+
+      const ptrLerp = 1 - Math.exp(-5.5 * dt);
+      ptr.x += (ptr.tx - ptr.x) * ptrLerp;
+      ptr.y += (ptr.ty - ptr.y) * ptrLerp;
+
+      const part = smoothstep(0.02, 0.9, scrollP);
+      const fade = 1 - smoothstep(0.08, 0.92, scrollP);
+
+      table.style.opacity = String(fade);
+      chart.style.opacity = String(fade);
+      chart.style.transform = `scale(${(1 + part * 0.05).toFixed(4)})`;
+      masthead.style.opacity = String(clamp(1 - scrollP * 1.85, 0, 1));
+      masthead.style.transform = `translate3d(0, ${(-scrollP * 26).toFixed(1)}px, 0)`;
+
+      let anyDynamic = false;
+      const dragFollow = 1 - Math.exp(-34 * dt);
+      const friction = Math.exp(-3.8 * dt);
+      const spinFriction = Math.exp(-5.0 * dt);
+      const paraLerp = 1 - Math.exp(-6.0 * dt);
+
+      for (const p of props) {
+        if (!p.active) continue;
+
+        if (p.dragging) {
+          anyDynamic = true;
+          const prevOx = p.ox;
+          p.ox += (p.targetOx - p.ox) * dragFollow;
+          p.oy += (p.targetOy - p.oy) * dragFollow;
+          clampToTable(p, false);
+          const handVx = (p.ox - prevOx) / dt;
+          const tilt = clamp(handVx * 0.014, -14, 14);
+          p.el.style.setProperty('--drag-tilt', `${tilt.toFixed(1)}deg`);
+        } else if (p.returning) {
+          const retLerp = 1 - Math.exp(-8.5 * dt);
+          p.ox *= (1 - retLerp);
+          p.oy *= (1 - retLerp);
+          p.spin *= (1 - retLerp);
+          p.anchorPtrX *= (1 - retLerp);
+          p.anchorPtrY *= (1 - retLerp);
+          if (Math.hypot(p.ox, p.oy) < 0.3 && Math.abs(p.spin) < 0.01) {
+            p.ox = p.oy = p.spin = 0;
+            p.returning = false;
+          } else {
+            anyDynamic = true;
+          }
+        } else {
+          if (Math.abs(p.vx) > 2 || Math.abs(p.vy) > 2) {
+            anyDynamic = true;
+            p.ox += p.vx * dt;
+            p.oy += p.vy * dt;
+            p.vx *= friction;
+            p.vy *= friction;
+            clampToTable(p, true);
+          } else {
+            p.vx = 0;
+            p.vy = 0;
+          }
+          if (Math.abs(p.omega) > 0.02) {
+            anyDynamic = true;
+            p.spin += p.omega * dt;
+            p.omega *= spinFriction;
+          } else {
+            p.omega = 0;
+          }
+          // Gently relax extra spin back toward resting angle
+          if (Math.abs(p.spin) > 0.004 && Math.abs(p.vx) < 25 && Math.abs(p.vy) < 25) {
+            p.spin *= Math.exp(-2.8 * dt);
+            anyDynamic = true;
+          }
+          if (!reduceMotion) {
+            const targetPx = (ptr.x - p.anchorPtrX) * -p.depth;
+            const targetPy = (ptr.y - p.anchorPtrY) * -p.depth;
+            p.px += (targetPx - p.px) * paraLerp;
+            p.py += (targetPy - p.py) * paraLerp;
+            const targetBob = Math.sin(t * 0.9 + p.ph) * 3.0;
+            p.bob += (targetBob - p.bob) * paraLerp;
+          }
+        }
+      }
+
+      // Soft elastic prop-to-prop collisions when a prop is moving or dragged into a neighbor
+      for (let i = 0; i < props.length; i++) {
+        const a = props[i];
+        if (!a.active || a.returning) continue;
+        for (let j = i + 1; j < props.length; j++) {
+          const b = props[j];
+          if (!b.active || b.returning) continue;
+          const aMoving = a.dragging || Math.abs(a.vx) > 6 || Math.abs(a.vy) > 6;
+          const bMoving = b.dragging || Math.abs(b.vx) > 6 || Math.abs(b.vy) > 6;
+          if (!aMoving && !bMoving) continue;
+
+          const ax = a.baseX + a.ox, ay = a.baseY + a.oy;
+          const bx = b.baseX + b.ox, by = b.baseY + b.oy;
+          const dx = bx - ax, dy = by - ay;
+          const minDist = a.radius + b.radius;
+          const distSq = dx * dx + dy * dy;
+          if (distSq > 0.01 && distSq < minDist * minDist) {
+            const dist = Math.sqrt(distSq);
+            const nx = dx / dist, ny = dy / dist;
+            const overlap = minDist - dist;
+            if (a.dragging && !b.dragging) {
+              b.ox += nx * overlap * 0.7;
+              b.oy += ny * overlap * 0.7;
+              b.vx += nx * overlap * 8;
+              b.vy += ny * overlap * 8;
+              clampToTable(b, true);
+              anyDynamic = true;
+            } else if (b.dragging && !a.dragging) {
+              a.ox -= nx * overlap * 0.7;
+              a.oy -= ny * overlap * 0.7;
+              a.vx -= nx * overlap * 8;
+              a.vy -= ny * overlap * 8;
+              clampToTable(a, true);
+              anyDynamic = true;
+            } else if (!a.dragging && !b.dragging) {
+              a.ox -= nx * overlap * 0.5;
+              a.oy -= ny * overlap * 0.5;
+              b.ox += nx * overlap * 0.5;
+              b.oy += ny * overlap * 0.5;
+              const rvx = b.vx - a.vx, rvy = b.vy - a.vy;
+              const relNorm = rvx * nx + rvy * ny;
+              if (relNorm < 0) {
+                const imp = -relNorm * 0.76;
+                a.vx -= imp * nx; a.vy -= imp * ny;
+                b.vx += imp * nx; b.vy += imp * ny;
+                a.omega -= (nx * rvy - ny * rvx) * 0.002;
+                b.omega += (nx * rvy - ny * rvx) * 0.002;
+              }
+              clampToTable(a, true);
+              clampToTable(b, true);
+              anyDynamic = true;
+            }
+          }
+        }
+      }
+
+      // Apply final transforms cleanly
+      for (const p of props) {
+        if (!p.active) continue;
+        const tx = p.ox + p.px + p.outX * part * 75;
+        const ty = p.oy + p.py + p.bob + p.outY * part * 55;
+        const rot = p.spin ? ` rotate(${(p.spin * 57.2958).toFixed(2)}deg)` : '';
+        p.el.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0)${rot}`;
+      }
+
+      if (visible && !document.hidden && (!reduceMotion || anyDynamic)) {
+        raf = requestAnimationFrame(tick);
+      }
+    }
+
+    const start = () => {
+      if (!raf) {
+        lastNow = performance.now();
+        raf = requestAnimationFrame(tick);
+      }
+    };
+
+    function onScroll() {
+      scrollP = clamp(scrollY / (innerHeight * 0.76), 0, 1);
+      const was = visible;
+      visible = scrollP < 0.999;
+      if (reduceMotion) tick(performance.now());
+      else if (visible && !was) start();
+    }
+
+    const scrollTop = e => {
+      e.preventDefault();
+      for (const p of props) {
+        p.vx = 0; p.vy = 0; p.omega = 0;
+        p.returning = true;
+      }
+      start();
+      window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
+    };
+    document.getElementById('top').addEventListener('click', scrollTop);
+    document.getElementById('back-top').addEventListener('click', scrollTop);
+
+    addEventListener('scroll', onScroll, { passive: true });
+    addEventListener('resize', () => { measureLayout(); start(); });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && visible) start(); });
+
+    measureLayout();
+    onScroll();
+    start();
+  })();
+  </script>
+</body>
 </html>
