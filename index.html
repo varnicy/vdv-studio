@@ -6,6 +6,19 @@
   <meta name="color-scheme" content="only light">
   <title>VDV</title>
   <meta name="description" content="VDV is a small game studio. We make games that feel good in your hands. Our first is Shore Sweeper.">
+  <link rel="canonical" href="https://vdvgamestudio.com/">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://vdvgamestudio.com/">
+  <meta property="og:site_name" content="VDV">
+  <meta property="og:title" content="VDV — a small game studio">
+  <meta property="og:description" content="We make games that feel good in your hands. Our first is Shore Sweeper.">
+  <meta property="og:image" content="https://vdvgamestudio.com/assets/shore-sweeper.jpg">
+  <meta property="og:image:width" content="1600">
+  <meta property="og:image:height" content="653">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="VDV — a small game studio">
+  <meta name="twitter:description" content="We make games that feel good in your hands. Our first is Shore Sweeper.">
+  <meta name="twitter:image" content="https://vdvgamestudio.com/assets/shore-sweeper.jpg">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230a4f8c'/%3E%3Cpath d='M16 4l2.9 9.1L28 16l-9.1 2.9L16 28l-2.9-9.1L4 16l9.1-2.9z' fill='%23ffc93c'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -173,6 +186,54 @@
       stroke-linejoin: round;
     }
 
+    /* Subtle radar FX canvas for the working metal detector easter egg */
+    #fx {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    /* Quiet corner audio toggle */
+    .sound-toggle {
+      position: fixed;
+      top: calc(var(--frame) + 14px);
+      right: calc(var(--frame) + 18px);
+      z-index: 8;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border: 1px solid rgba(13, 102, 132, .14);
+      border-radius: 999px;
+      background: rgba(253, 246, 230, .78);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      font-family: "Courier Prime", monospace;
+      font-size: 11px;
+      letter-spacing: .07em;
+      color: rgba(18, 50, 74, .62);
+      cursor: pointer;
+      transition: color .2s ease, border-color .2s ease, opacity .2s ease;
+    }
+    .sound-toggle:hover {
+      color: var(--heading);
+      border-color: rgba(13, 102, 132, .32);
+    }
+    .sound-toggle svg {
+      width: 13px;
+      height: 13px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.5;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .sound-toggle[aria-pressed="false"] .sound-wave { opacity: 0; }
+    .sound-toggle[aria-pressed="true"] .sound-mute { opacity: 0; }
+
     /* Specimen props layer */
     .table {
       position: absolute;
@@ -186,6 +247,10 @@
       left: var(--x);
       top: var(--y);
       width: var(--w);
+      --sx: -10px;
+      --sy: 14px;
+      --sx-lift: -20px;
+      --sy-lift: 28px;
       transform-origin: 0 0;
       pointer-events: none;
       will-change: transform;
@@ -215,22 +280,27 @@
       -webkit-user-drag: none;
       pointer-events: none;
       filter:
-        drop-shadow(0 14px 18px rgba(18, 50, 74, .18))
-        drop-shadow(0 3px 6px rgba(18, 50, 74, .10));
-      transition: filter .28s cubic-bezier(.22, 1, .36, 1);
+        drop-shadow(var(--sx) var(--sy) 16px rgba(18, 50, 74, .18))
+        drop-shadow(calc(var(--sx) * 0.25) calc(var(--sy) * 0.25) 4px rgba(18, 50, 74, .11));
+      transition: filter .24s cubic-bezier(.22, 1, .36, 1);
     }
     .prop:not(.dragging) .prop-inner:hover {
       transform: translate(-50%, -50%) rotate(calc(var(--r, 0deg) * 0.5)) scale(1.06) translateY(-4px);
     }
     .prop:not(.dragging) .prop-inner:hover img {
       filter:
-        drop-shadow(0 22px 26px rgba(18, 50, 74, .23))
-        drop-shadow(0 5px 9px rgba(18, 50, 74, .12));
+        drop-shadow(calc(var(--sx) * 1.35) calc(var(--sy) * 1.35) 22px rgba(18, 50, 74, .23))
+        drop-shadow(calc(var(--sx) * 0.35) calc(var(--sy) * 0.35) 7px rgba(18, 50, 74, .12));
     }
     .prop.dragging img {
       filter:
-        drop-shadow(0 32px 34px rgba(18, 50, 74, .25))
-        drop-shadow(0 10px 14px rgba(18, 50, 74, .12));
+        drop-shadow(var(--sx-lift) var(--sy-lift) 30px rgba(18, 50, 74, .25))
+        drop-shadow(calc(var(--sx-lift) * 0.3) calc(var(--sy-lift) * 0.3) 10px rgba(18, 50, 74, .12));
+    }
+    .prop.pinged img {
+      filter:
+        drop-shadow(0 0 18px rgba(255, 204, 56, .62))
+        drop-shadow(var(--sx) var(--sy) 16px rgba(18, 50, 74, .18));
     }
 
     /* Tiny museum specimen label revealed on calm hover */
@@ -409,6 +479,7 @@
         0 24px 48px -28px rgba(10, 79, 140, .42),
         0 2px 8px -2px rgba(18, 50, 74, .08);
       overflow: hidden;
+      cursor: zoom-in;
     }
     .shot img {
       display: block;
@@ -420,7 +491,7 @@
       transition: transform .6s cubic-bezier(.22, 1, .36, 1);
     }
     .shot:hover img {
-      transform: scale(1.015);
+      transform: scale(1.018);
     }
     .gallery {
       display: flex;
@@ -440,6 +511,81 @@
     .gallery-row .shot img {
       aspect-ratio: 16 / 10;
       border-radius: 9px;
+    }
+
+    /* Full-screen museum screenshot lightbox */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      padding: clamp(18px, 4vw, 44px);
+      background: rgba(8, 34, 62, .88);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity .24s ease, visibility .24s ease;
+    }
+    .lightbox.open {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+    }
+    .lb-frame {
+      position: relative;
+      max-width: min(1160px, 92vw);
+      max-height: 78vh;
+      padding: 7px;
+      border-radius: 16px;
+      background: rgba(253, 246, 230, .94);
+      box-shadow: 0 32px 70px rgba(0, 12, 28, .55);
+      transform: scale(.96);
+      transition: transform .28s cubic-bezier(.22, 1, .36, 1);
+    }
+    .lightbox.open .lb-frame { transform: scale(1); }
+    .lb-frame img {
+      display: block;
+      max-width: 100%;
+      max-height: calc(78vh - 14px);
+      width: auto;
+      height: auto;
+      border-radius: 10px;
+    }
+    .lb-bar {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      font-family: "Courier Prime", monospace;
+      font-size: 12.5px;
+      letter-spacing: .06em;
+      color: rgba(253, 246, 230, .86);
+    }
+    .lb-btn {
+      background: rgba(253, 246, 230, .12);
+      border: 1px solid rgba(253, 246, 230, .24);
+      color: #fdf6e6;
+      font-family: "Courier Prime", monospace;
+      font-size: 14px;
+      line-height: 1;
+      padding: 7px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background .18s ease, border-color .18s ease;
+    }
+    .lb-btn:hover {
+      background: rgba(253, 246, 230, .24);
+      border-color: rgba(253, 246, 230, .48);
+    }
+    .lb-close {
+      position: absolute;
+      top: 18px;
+      right: 22px;
     }
     .tags {
       display: flex;
@@ -504,63 +650,73 @@
     </div>
   </div>
 
+  <button class="sound-toggle" id="sound-toggle" type="button" aria-pressed="true" aria-label="Toggle tactile sound effects">
+    <svg viewBox="0 0 20 20" aria-hidden="true">
+      <path d="M3 8h3.5L11 4.5v11L6.5 12H3z"/>
+      <path class="sound-wave" d="M14 7.5a3.5 3.5 0 0 1 0 5M16.2 5.5a6.5 6.5 0 0 1 0 9"/>
+      <path class="sound-mute" d="M14 7.5l4 5M18 7.5l-4 5"/>
+    </svg>
+    <span id="sound-label">sound: on</span>
+  </button>
+
   <header class="hero" id="hero">
     <div class="table" id="table">
-      <div class="prop p-detector" data-depth="18" data-outx="-1" data-outy="0">
+      <canvas id="fx" aria-hidden="true"></canvas>
+      <div class="prop p-detector" data-depth="18" data-outx="-1" data-outy="0" data-mat="metal" data-detector="1">
         <div class="prop-inner">
           <img src="assets/props/detector.png" alt="Treasure Hunter metal detector from Shore Sweeper" width="463" height="540">
           <span class="prop-label">Treasure Hunter</span>
         </div>
       </div>
-      <div class="prop p-compass" data-depth="14" data-outx="-0.8" data-outy="-0.9">
+      <div class="prop p-compass" data-depth="14" data-outx="-0.8" data-outy="-0.9" data-mat="wood" data-metal="1">
         <div class="prop-inner">
           <img src="assets/props/compass.png" alt="Ship's compass from Shore Sweeper" width="420" height="377">
           <span class="prop-label">Ship's Compass</span>
         </div>
       </div>
-      <div class="prop p-doubloon" data-depth="22" data-outx="0.2" data-outy="-1">
+      <div class="prop p-doubloon" data-depth="22" data-outx="0.2" data-outy="-1" data-mat="coin" data-metal="1">
         <div class="prop-inner">
           <img src="assets/props/doubloon.png" alt="Gold doubloon from Shore Sweeper" width="270" height="300">
           <span class="prop-label">Gold Doubloon</span>
         </div>
       </div>
-      <div class="prop p-key" data-depth="12" data-outx="0.6" data-outy="-0.8">
+      <div class="prop p-key" data-depth="12" data-outx="0.6" data-outy="-0.8" data-mat="coin" data-metal="1">
         <div class="prop-inner">
           <img src="assets/props/key.png" alt="Skeleton key from Shore Sweeper" width="360" height="346">
           <span class="prop-label">Skeleton Key</span>
         </div>
       </div>
-      <div class="prop p-sunmask" data-depth="19" data-outx="1" data-outy="-0.7">
+      <div class="prop p-sunmask" data-depth="19" data-outx="1" data-outy="-0.7" data-mat="metal" data-metal="1">
         <div class="prop-inner">
           <img src="assets/props/sun-mask.png" alt="Sun mask from Shore Sweeper" width="376" height="440">
           <span class="prop-label">Sun Mask</span>
         </div>
       </div>
-      <div class="prop p-watch" data-depth="15" data-outx="1" data-outy="0.2">
+      <div class="prop p-watch" data-depth="15" data-outx="1" data-outy="0.2" data-mat="coin" data-metal="1">
         <div class="prop-inner">
           <img src="assets/props/watch.png" alt="Pocket watch from Shore Sweeper" width="344" height="380">
           <span class="prop-label">Pocket Watch</span>
         </div>
       </div>
-      <div class="prop p-crown" data-depth="20" data-outx="0.8" data-outy="0.9">
+      <div class="prop p-crown" data-depth="20" data-outx="0.8" data-outy="0.9" data-mat="metal" data-metal="1">
         <div class="prop-inner">
           <img src="assets/props/crown.png" alt="Gold crown from Shore Sweeper" width="420" height="348">
           <span class="prop-label">Gold Crown</span>
         </div>
       </div>
-      <div class="prop p-ring" data-depth="24" data-outx="0.3" data-outy="1">
+      <div class="prop p-ring" data-depth="24" data-outx="0.3" data-outy="1" data-mat="coin" data-metal="1">
         <div class="prop-inner">
           <img src="assets/props/ruby-ring.png" alt="Ruby ring from Shore Sweeper" width="248" height="320">
           <span class="prop-label">Ruby Ring</span>
         </div>
       </div>
-      <div class="prop p-spyglass" data-depth="16" data-outx="-0.3" data-outy="1">
+      <div class="prop p-spyglass" data-depth="16" data-outx="-0.3" data-outy="1" data-mat="wood" data-metal="1">
         <div class="prop-inner">
           <img src="assets/props/spyglass.png" alt="Brass spyglass from Shore Sweeper" width="420" height="321">
           <span class="prop-label">Spyglass</span>
         </div>
       </div>
-      <div class="prop p-chest" data-depth="14" data-outx="-0.85" data-outy="0.85">
+      <div class="prop p-chest" data-depth="14" data-outx="-0.85" data-outy="0.85" data-mat="wood" data-metal="1">
         <div class="prop-inner">
           <img src="assets/props/chest.png" alt="Captain's chest from Shore Sweeper" width="420" height="383">
           <span class="prop-label">Captain's Chest</span>
@@ -601,14 +757,14 @@
       <p>Our first one is out on the beach.</p>
       <article class="game">
         <div class="gallery">
-          <figure class="shot">
+          <figure class="shot" data-shot="0" data-caption="Island shore">
             <img src="assets/shore-sweeper.jpg" alt="A sunny tropical island in Shore Sweeper: tall grass, palm trees, a white sand beach, and a red and gold metal detector held in the player's hand." width="1600" height="653">
           </figure>
           <div class="gallery-row">
-            <figure class="shot">
+            <figure class="shot" data-shot="1" data-caption="Digging by hand">
               <img src="assets/shore-sweeper-digging.jpg" alt="Digging up an antique brass pocket watch from a crater in sunlit beach sand with a blue toy trowel and yellow metal detector nearby." width="1280" height="800">
             </figure>
-            <figure class="shot">
+            <figure class="shot" data-shot="2" data-caption="Kelp forest">
               <img src="assets/shore-sweeper-underwater.jpg" alt="Sweeping an underwater kelp forest and coral reef in Shore Sweeper with a yellow waterproof metal detector." width="1280" height="800">
             </figure>
           </div>
@@ -633,6 +789,16 @@
     </footer>
   </main>
 
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Screenshot viewer" aria-hidden="true">
+    <button class="lb-btn lb-close" id="lb-close" type="button" aria-label="Close">&times;</button>
+    <div class="lb-frame"><img id="lb-img" src="" alt=""></div>
+    <div class="lb-bar">
+      <button class="lb-btn" id="lb-prev" type="button" aria-label="Previous screenshot">&lsaquo;</button>
+      <span id="lb-cap"></span>
+      <button class="lb-btn" id="lb-next" type="button" aria-label="Next screenshot">&rsaquo;</button>
+    </div>
+  </div>
+
   <div class="edge t" aria-hidden="true"></div>
   <div class="edge b" aria-hidden="true"></div>
   <div class="edge l" aria-hidden="true"></div>
@@ -645,29 +811,127 @@
     const chart = document.getElementById('chart');
     const masthead = document.getElementById('masthead');
     const hint = document.getElementById('hint');
+    const fxCanvas = document.getElementById('fx');
+    const fxCtx = fxCanvas.getContext('2d');
+    const soundBtn = document.getElementById('sound-toggle');
+    const soundLabel = document.getElementById('sound-label');
     const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const TAU = Math.PI * 2;
     const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
     const smoothstep = (a, b, x) => {
       const t = clamp((x - a) / (b - a), 0, 1);
       return t * t * (3 - 2 * t);
     };
 
-    // Each in-game prop has frame-rate-independent drag, toss inertia, soft collisions & clean bounds
+    /* ---------- Whisper-subtle real recorded foley (zero autoplay) ---------- */
+    let soundOn = true;
+    try { soundOn = localStorage.getItem('vdv-sound') !== 'off'; } catch {}
+    function syncSoundUI() {
+      soundBtn.setAttribute('aria-pressed', String(soundOn));
+      soundLabel.textContent = soundOn ? 'sound: on' : 'sound: off';
+    }
+    syncSoundUI();
+
+    const SFX_FILES = {
+      tink1:  'assets/sfx/metal_tink_1.mp3',
+      tink2:  'assets/sfx/metal_tink_2.mp3',
+      tink3:  'assets/sfx/metal_tink_3.mp3',
+      mlight: 'assets/sfx/metal_light_1.mp3',
+      mheavy: 'assets/sfx/metal_heavy.mp3',
+      wood:   'assets/sfx/wood_1.mp3',
+      wheavy: 'assets/sfx/wood_heavy.mp3',
+      pickup: 'assets/sfx/pickup.mp3',
+      beep:   'assets/sfx/detector_beep.mp3',
+      click:  'assets/sfx/ui_click.mp3',
+    };
+    let audioCtx = null, masterGain = null, loadingSfx = false;
+    const buffers = Object.create(null);
+    const lastPlayed = Object.create(null);
+
+    function ensureAudio() {
+      if (!soundOn) return;
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        audioCtx = new AC();
+        const lp = audioCtx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = 6400;
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = 0.26; // Intimate, subtle table foley
+        lp.connect(masterGain);
+        masterGain.connect(audioCtx.destination);
+        masterGain._in = lp;
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      if (!loadingSfx) {
+        loadingSfx = true;
+        for (const [key, url] of Object.entries(SFX_FILES)) {
+          fetch(url)
+            .then(r => r.ok ? r.arrayBuffer() : null)
+            .then(ab => ab ? audioCtx.decodeAudioData(ab) : null)
+            .then(buf => { if (buf) buffers[key] = buf; })
+            .catch(() => {});
+        }
+      }
+    }
+
+    function playSfx(key, gain = 0.14, rate = 1.0, cooldownMs = 55) {
+      if (!soundOn || !audioCtx || !buffers[key]) return;
+      const now = performance.now();
+      if (cooldownMs && now - (lastPlayed[key] || 0) < cooldownMs) return;
+      lastPlayed[key] = now;
+      try {
+        const src = audioCtx.createBufferSource();
+        src.buffer = buffers[key];
+        src.playbackRate.value = clamp(rate + (Math.random() - 0.5) * 0.08, 0.72, 1.38);
+        const g = audioCtx.createGain();
+        g.gain.value = clamp(gain, 0.01, 0.45);
+        src.connect(g);
+        g.connect(masterGain._in);
+        src.start();
+      } catch {}
+    }
+
+    function playMaterialImpact(mat, speed, isWall = false) {
+      const norm = clamp(speed / (isWall ? 1150 : 900), 0.04, 1);
+      const vol = (isWall ? 0.17 : 0.28) * Math.pow(norm, 0.85);
+      if (mat === 'coin') {
+        const k = ['tink1', 'tink2', 'tink3'][(Math.random() * 3) | 0];
+        playSfx(k, vol * 0.9, 1.08 + norm * 0.12, 65);
+      } else if (mat === 'wood') {
+        playSfx(norm > 0.55 ? 'wheavy' : 'wood', vol, 0.92 + norm * 0.12, 75);
+      } else {
+        playSfx(norm > 0.62 ? 'mheavy' : 'mlight', vol * 0.95, 0.94 + norm * 0.1, 70);
+      }
+    }
+
+    soundBtn.addEventListener('click', () => {
+      soundOn = !soundOn;
+      try { localStorage.setItem('vdv-sound', soundOn ? 'on' : 'off'); } catch {}
+      syncSoundUI();
+      if (soundOn) {
+        ensureAudio();
+        setTimeout(() => playSfx('click', 0.11, 1.04, 0), 30);
+      }
+    });
+
+    /* ---------- Props physics, dynamic sunlight shadows & working detector ---------- */
     const props = Array.from(document.querySelectorAll('.prop')).map((el, i) => ({
       el,
       inner: el.querySelector('.prop-inner'),
       img: el.querySelector('img'),
+      mat: el.dataset.mat || 'metal',
+      isDetector: el.dataset.detector === '1',
+      isMetal: el.dataset.metal === '1',
       depth: Number(el.dataset.depth || 16),
       outX: Number(el.dataset.outx || 0),
       outY: Number(el.dataset.outy || 0),
-      // Cached resting layout inside .table (avoids layout thrashing in RAF)
-      baseX: 0, baseY: 0, halfW: 50, halfH: 50, radius: 48, active: true,
-      // Physics state (px and px/sec)
+      baseX: 0, baseY: 0, w: 100, h: 100, halfW: 50, halfH: 50, radius: 48, active: true,
       ox: 0, oy: 0,
       targetOx: 0, targetOy: 0,
       vx: 0, vy: 0,
       spin: 0, omega: 0,
-      // Smooth parallax & bob offsets (absorbed cleanly on pickup -> zero jump!)
       px: 0, py: 0, bob: 0,
       anchorPtrX: 0, anchorPtrY: 0,
       returning: false,
@@ -678,20 +942,47 @@
       ph: i * 1.13
     }));
 
+    const detectorProp = props.find(p => p.isDetector);
+    const radarPulses = [];
+    let lastBeepAt = 0, pingedProp = null;
+
     const ptr = { tx: 0, ty: 0, x: 0, y: 0 };
-    let tableW = 0, tableH = 0;
+    let tableW = 0, tableH = 0, fxDpr = 1;
     let scrollP = 0, raf = 0, visible = true;
     let t0 = performance.now(), lastNow = t0, topZ = 10;
+
+    function updateSunShadow(p) {
+      if (!tableW || !tableH) return;
+      // Upper-right warm sunlight source matching the paper's sunlit glow (84%, 6%)
+      const sunX = tableW * 0.84;
+      const sunY = tableH * 0.06;
+      const x = p.baseX + p.ox + p.px;
+      const y = p.baseY + p.oy + p.py;
+      const dx = x - sunX;
+      const dy = y - sunY;
+      const d = Math.hypot(dx, dy) || 1;
+      // Shadow falls gently away from upper-right sun, stronger down-left
+      const sx = clamp((dx / d) * 14, -15, 11);
+      const sy = clamp((dy / d) * 14 + 5, 5, 19);
+      p.el.style.setProperty('--sx', `${sx.toFixed(1)}px`);
+      p.el.style.setProperty('--sy', `${sy.toFixed(1)}px`);
+      p.el.style.setProperty('--sx-lift', `${(sx * 1.85).toFixed(1)}px`);
+      p.el.style.setProperty('--sy-lift', `${(sy * 1.85 + 6).toFixed(1)}px`);
+    }
 
     function measureLayout() {
       const tb = table.getBoundingClientRect();
       tableW = tb.width;
       tableH = tb.height;
+      fxDpr = Math.min(2, window.devicePixelRatio || 1);
+      if (tableW && tableH) {
+        fxCanvas.width = Math.round(tableW * fxDpr);
+        fxCanvas.height = Math.round(tableH * fxDpr);
+      }
       for (const p of props) {
         const style = getComputedStyle(p.el);
         p.active = style.display !== 'none';
         if (!p.active) continue;
-        // Read resting anchor directly from layout without transform interference
         p.baseX = p.el.offsetLeft;
         p.baseY = p.el.offsetTop;
         const w = p.el.offsetWidth || 100;
@@ -699,11 +990,13 @@
           ? (p.img.naturalHeight / p.img.naturalWidth)
           : (Number(p.img.getAttribute('height')) / Number(p.img.getAttribute('width')) || 1);
         const h = w * aspect;
+        p.w = w;
+        p.h = h;
         p.halfW = w * 0.44;
         p.halfH = h * 0.44;
         p.radius = Math.min(w, h) * 0.36;
-        // Clamp existing offset if viewport shrunk
         clampToTable(p, false);
+        updateSunShadow(p);
       }
     }
 
@@ -714,23 +1007,32 @@
       const maxOx = tableW - pad - p.halfW - p.baseX;
       const minOy = pad + p.halfH - p.baseY;
       const maxOy = tableH - pad - p.halfH - p.baseY;
+      let hitSpeed = 0;
       if (minOx <= maxOx) {
         if (p.ox < minOx) {
           p.ox = minOx;
-          if (bounce && p.vx < 0) { p.vx = -p.vx * 0.5; p.omega += p.vy * 0.002; }
+          if (bounce && p.vx < 0) { hitSpeed = Math.max(hitSpeed, -p.vx); p.vx = -p.vx * 0.5; p.omega += p.vy * 0.002; }
         } else if (p.ox > maxOx) {
           p.ox = maxOx;
-          if (bounce && p.vx > 0) { p.vx = -p.vx * 0.5; p.omega -= p.vy * 0.002; }
+          if (bounce && p.vx > 0) { hitSpeed = Math.max(hitSpeed, p.vx); p.vx = -p.vx * 0.5; p.omega -= p.vy * 0.002; }
         }
       }
       if (minOy <= maxOy) {
         if (p.oy < minOy) {
           p.oy = minOy;
-          if (bounce && p.vy < 0) { p.vy = -p.vy * 0.5; p.omega -= p.vx * 0.002; }
+          if (bounce && p.vy < 0) { hitSpeed = Math.max(hitSpeed, -p.vy); p.vy = -p.vy * 0.5; p.omega -= p.vx * 0.002; }
         } else if (p.oy > maxOy) {
           p.oy = maxOy;
-          if (bounce && p.vy > 0) { p.vy = -p.vy * 0.5; p.omega += p.vx * 0.002; }
+          if (bounce && p.vy > 0) { hitSpeed = Math.max(hitSpeed, p.vy); p.vy = -p.vy * 0.5; p.omega += p.vx * 0.002; }
         }
+      }
+      if (hitSpeed > 80) playMaterialImpact(p.mat, hitSpeed, true);
+    }
+
+    function clearPinged() {
+      if (pingedProp) {
+        pingedProp.el.classList.remove('pinged');
+        pingedProp = null;
       }
     }
 
@@ -739,12 +1041,12 @@
       p.dragging = false;
       p.el.classList.remove('dragging');
       p.el.style.setProperty('--drag-tilt', '0deg');
+      if (p.isDetector) clearPinged();
       if (p.pointerId !== null) {
         try { p.inner.releasePointerCapture(p.pointerId); } catch {}
         p.pointerId = null;
       }
 
-      // Compute true time-based release velocity from recent samples (<= 90ms old)
       const now = performance.now();
       const recent = p.samples.filter(s => now - s.t <= 90);
       if (recent.length >= 2) {
@@ -763,7 +1065,13 @@
       }
       p.samples.length = 0;
 
-      // Anchor parallax to current cursor so release has ZERO visual jump
+      // Subtle tactile set-down tap when gently placed
+      const relSpeed = Math.hypot(p.vx, p.vy);
+      if (relSpeed < 220) {
+        const setKey = p.mat === 'wood' ? 'wood' : 'mlight';
+        playSfx(setKey, 0.08, p.mat === 'coin' ? 1.12 : 0.96, 40);
+      }
+
       p.anchorPtrX = ptr.x;
       p.anchorPtrY = ptr.y;
       start();
@@ -778,8 +1086,8 @@
       p.inner.addEventListener('pointerdown', e => {
         if (e.button !== 0 && e.pointerType === 'mouse') return;
         e.preventDefault();
+        ensureAudio();
         if (!tableW) measureLayout();
-        // Absorb current parallax & bob into ox/oy -> 0.00px jump on grab
         p.ox += p.px;
         p.oy += p.py + p.bob;
         p.px = 0;
@@ -802,6 +1110,8 @@
         p.el.style.zIndex = String(++topZ);
         try { p.inner.setPointerCapture(e.pointerId); } catch {}
         hint.classList.add('off');
+        const liftPitch = p.mat === 'coin' ? 1.16 : p.mat === 'wood' ? 0.88 : 1.0;
+        playSfx('pickup', 0.09, liftPitch, 30);
         start();
       });
 
@@ -831,6 +1141,69 @@
       ptr.ty = (e.clientY / innerHeight - 0.5) * 2;
     });
     hero.addEventListener('pointerleave', () => { ptr.tx = 0; ptr.ty = 0; });
+
+    function updateDetectorSweep(now) {
+      if (!detectorProp || !detectorProp.active || !detectorProp.dragging) {
+        clearPinged();
+        return false;
+      }
+      // Exact red-and-gold coil center relative to detector center: (-0.260 * w, +0.387 * h)
+      const coilX = detectorProp.baseX + detectorProp.ox - detectorProp.w * 0.26;
+      const coilY = detectorProp.baseY + detectorProp.oy + detectorProp.h * 0.387;
+
+      let best = null, bestDist = 230;
+      for (const p of props) {
+        if (!p.active || !p.isMetal || p === detectorProp) continue;
+        const d = Math.hypot((p.baseX + p.ox) - coilX, (p.baseY + p.oy) - coilY) - p.radius * 0.45;
+        if (d < bestDist) { bestDist = d; best = p; }
+      }
+
+      if (best) {
+        const prox = clamp(1 - Math.max(0, bestDist) / 230, 0, 1);
+        const interval = 520 - prox * 385; // 520ms far -> 135ms right over treasure
+        if (now - lastBeepAt >= interval) {
+          lastBeepAt = now;
+          playSfx('beep', 0.055 + prox * 0.11, 0.90 + prox * 0.32, 0);
+          radarPulses.push({ x: coilX, y: coilY, t: now, maxR: 46 + prox * 38, strong: prox > 0.55 });
+          if (radarPulses.length > 8) radarPulses.shift();
+        }
+        if (prox > 0.45) {
+          if (pingedProp !== best) {
+            clearPinged();
+            pingedProp = best;
+            best.el.classList.add('pinged');
+          }
+        } else {
+          clearPinged();
+        }
+      } else {
+        clearPinged();
+      }
+      return true;
+    }
+
+    function drawRadarFX(now) {
+      if (!tableW || !tableH) return false;
+      fxCtx.setTransform(fxDpr, 0, 0, fxDpr, 0, 0);
+      fxCtx.clearRect(0, 0, tableW, tableH);
+      let active = false;
+      for (const r of radarPulses) {
+        const age = (now - r.t) / 1000;
+        if (age > 0.78) continue;
+        active = true;
+        const prog = age / 0.78;
+        const ease = 1 - Math.pow(1 - prog, 3);
+        fxCtx.globalAlpha = (1 - prog) * (r.strong ? 0.58 : 0.36);
+        fxCtx.strokeStyle = r.strong ? '#e5a920' : '#2fb8d6';
+        fxCtx.lineWidth = r.strong ? 2.2 : 1.5;
+        fxCtx.beginPath();
+        fxCtx.ellipse(r.x, r.y, 10 + ease * r.maxR, (10 + ease * r.maxR) * 0.52, 0, 0, TAU);
+        fxCtx.stroke();
+      }
+      fxCtx.globalAlpha = 1;
+      while (radarPulses.length && (now - radarPulses[0].t) > 850) radarPulses.shift();
+      return active;
+    }
 
     function tick(now) {
       raf = 0;
@@ -901,7 +1274,6 @@
           } else {
             p.omega = 0;
           }
-          // Gently relax extra spin back toward resting angle
           if (Math.abs(p.spin) > 0.004 && Math.abs(p.vx) < 25 && Math.abs(p.vy) < 25) {
             p.spin *= Math.exp(-2.8 * dt);
             anyDynamic = true;
@@ -917,7 +1289,7 @@
         }
       }
 
-      // Soft elastic prop-to-prop collisions when a prop is moving or dragged into a neighbor
+      // Soft elastic prop-to-prop collisions + material-aware foley clinks
       for (let i = 0; i < props.length; i++) {
         const a = props[i];
         if (!a.active || a.returning) continue;
@@ -927,6 +1299,9 @@
           const aMoving = a.dragging || Math.abs(a.vx) > 6 || Math.abs(a.vy) > 6;
           const bMoving = b.dragging || Math.abs(b.vx) > 6 || Math.abs(b.vy) > 6;
           if (!aMoving && !bMoving) continue;
+
+          // Let the metal detector glide right over treasures smoothly instead of shoving them away!
+          if ((a.isDetector && a.dragging) || (b.isDetector && b.dragging)) continue;
 
           const ax = a.baseX + a.ox, ay = a.baseY + a.oy;
           const bx = b.baseX + b.ox, by = b.baseY + b.oy;
@@ -942,6 +1317,7 @@
               b.oy += ny * overlap * 0.7;
               b.vx += nx * overlap * 8;
               b.vy += ny * overlap * 8;
+              if (overlap > 3) playMaterialImpact(b.mat, overlap * 18, false);
               clampToTable(b, true);
               anyDynamic = true;
             } else if (b.dragging && !a.dragging) {
@@ -949,6 +1325,7 @@
               a.oy -= ny * overlap * 0.7;
               a.vx -= nx * overlap * 8;
               a.vy -= ny * overlap * 8;
+              if (overlap > 3) playMaterialImpact(a.mat, overlap * 18, false);
               clampToTable(a, true);
               anyDynamic = true;
             } else if (!a.dragging && !b.dragging) {
@@ -964,6 +1341,10 @@
                 b.vx += imp * nx; b.vy += imp * ny;
                 a.omega -= (nx * rvy - ny * rvx) * 0.002;
                 b.omega += (nx * rvy - ny * rvx) * 0.002;
+                if (imp > 55) {
+                  const mat = (a.mat === 'coin' || b.mat === 'coin') ? 'coin' : (a.mat === 'wood' && b.mat === 'wood') ? 'wood' : 'metal';
+                  playMaterialImpact(mat, imp, false);
+                }
               }
               clampToTable(a, true);
               clampToTable(b, true);
@@ -973,13 +1354,19 @@
         }
       }
 
-      // Apply final transforms cleanly
+      if (updateDetectorSweep(now)) anyDynamic = true;
+      if (drawRadarFX(now)) anyDynamic = true;
+
+      // Apply final transforms & dynamic upper-right sunlight shadows
       for (const p of props) {
         if (!p.active) continue;
         const tx = p.ox + p.px + p.outX * part * 75;
         const ty = p.oy + p.py + p.bob + p.outY * part * 55;
         const rot = p.spin ? ` rotate(${(p.spin * 57.2958).toFixed(2)}deg)` : '';
         p.el.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0)${rot}`;
+        if (p.dragging || p.returning || Math.abs(p.vx) > 2 || Math.abs(p.vy) > 2) {
+          updateSunShadow(p);
+        }
       }
 
       if (visible && !document.hidden && (!reduceMotion || anyDynamic)) {
@@ -1017,6 +1404,57 @@
     addEventListener('scroll', onScroll, { passive: true });
     addEventListener('resize', () => { measureLayout(); start(); });
     document.addEventListener('visibilitychange', () => { if (!document.hidden && visible) start(); });
+
+    /* ---------- Click-to-inspect Screenshot Lightbox ---------- */
+    const shots = Array.from(document.querySelectorAll('.shot[data-shot]'));
+    const lb = document.getElementById('lightbox');
+    const lbImg = document.getElementById('lb-img');
+    const lbCap = document.getElementById('lb-cap');
+    let lbIndex = -1;
+
+    function showShot(idx) {
+      lbIndex = (idx + shots.length) % shots.length;
+      const fig = shots[lbIndex];
+      const img = fig.querySelector('img');
+      lbImg.src = img.src;
+      lbImg.alt = img.alt;
+      lbCap.textContent = `${lbIndex + 1} / ${shots.length} · ${fig.dataset.caption || ''}`;
+      lb.classList.add('open');
+      lb.setAttribute('aria-hidden', 'false');
+    }
+    function closeLightbox() {
+      if (lbIndex < 0) return;
+      lbIndex = -1;
+      lb.classList.remove('open');
+      lb.setAttribute('aria-hidden', 'true');
+      playSfx('click', 0.08, 0.9, 0);
+    }
+
+    shots.forEach((fig, i) => {
+      fig.addEventListener('click', () => {
+        ensureAudio();
+        showShot(i);
+        setTimeout(() => playSfx('click', 0.09, 1.06, 0), 20);
+      });
+    });
+    document.getElementById('lb-prev').addEventListener('click', e => {
+      e.stopPropagation();
+      showShot(lbIndex - 1);
+      playSfx('click', 0.08, 0.96, 0);
+    });
+    document.getElementById('lb-next').addEventListener('click', e => {
+      e.stopPropagation();
+      showShot(lbIndex + 1);
+      playSfx('click', 0.08, 1.04, 0);
+    });
+    document.getElementById('lb-close').addEventListener('click', closeLightbox);
+    lb.addEventListener('click', e => { if (e.target === lb) closeLightbox(); });
+    addEventListener('keydown', e => {
+      if (lbIndex < 0) return;
+      if (e.key === 'Escape') closeLightbox();
+      else if (e.key === 'ArrowLeft') { showShot(lbIndex - 1); playSfx('click', 0.08, 0.96, 0); }
+      else if (e.key === 'ArrowRight') { showShot(lbIndex + 1); playSfx('click', 0.08, 1.04, 0); }
+    });
 
     measureLayout();
     onScroll();
