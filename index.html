@@ -55,7 +55,6 @@
       scrollbar-width: none;
       overscroll-behavior-y: none;
       -webkit-text-size-adjust: 100%;
-      scroll-behavior: smooth;
     }
     html::-webkit-scrollbar { display: none; }
 
@@ -230,27 +229,24 @@
     .sound-toggle[aria-pressed="false"] .sound-wave { opacity: 0; }
     .sound-toggle[aria-pressed="true"] .sound-mute { opacity: 0; }
 
-    /* Specimen props layer */
+    /* Specimen props layer (silhouette drop shadows are pre-baked into the PNGs for locked 60/120fps) */
     .table {
       position: absolute;
       inset: var(--frame);
       z-index: 2;
       pointer-events: none;
-      will-change: opacity;
     }
     .prop {
       position: absolute;
       left: var(--x);
       top: var(--y);
       width: var(--w);
-      --sx: -10px;
-      --sy: 14px;
-      --sx-lift: -18px;
-      --sy-lift: 26px;
       transform-origin: 0 0;
       pointer-events: none;
-      will-change: transform;
       z-index: 2;
+    }
+    .prop.dragging {
+      will-change: transform;
     }
     .prop-inner {
       position: relative;
@@ -261,12 +257,12 @@
       cursor: grab;
       touch-action: none;
       transform: translate(-50%, -50%) rotate(var(--r, 0deg));
-      transition: transform .26s cubic-bezier(.22, 1, .36, 1);
+      transition: transform .24s cubic-bezier(.22, 1, .36, 1);
     }
     .prop.dragging .prop-inner {
       cursor: grabbing;
-      transform: translate(-50%, -50%) rotate(calc(var(--r, 0deg) + var(--drag-tilt, 0deg))) scale(1.10) translateY(-8px);
-      transition: transform .08s linear;
+      transform: translate(-50%, -50%) rotate(var(--r, 0deg)) scale(1.09) translateY(-8px);
+      transition: transform .14s cubic-bezier(.22, 1, .36, 1);
     }
     .prop img {
       display: block;
@@ -275,54 +271,24 @@
       user-select: none;
       -webkit-user-drag: none;
       pointer-events: none;
-      filter: drop-shadow(var(--sx) var(--sy) 12px rgba(18, 50, 74, .20));
-      transition: filter .22s ease;
     }
-    .prop:not(.dragging) .prop-inner:hover {
-      transform: translate(-50%, -50%) rotate(calc(var(--r, 0deg) * 0.5)) scale(1.06) translateY(-4px);
+    @media (hover: hover) and (pointer: fine) {
+      .prop:not(.dragging) .prop-inner:hover {
+        transform: translate(-50%, -50%) rotate(calc(var(--r, 0deg) * 0.5)) scale(1.06) translateY(-4px);
+      }
+      .prop:not(.dragging) .prop-inner:hover .prop-label {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0);
+      }
     }
-    .prop:not(.dragging) .prop-inner:hover img {
-      filter: drop-shadow(calc(var(--sx) * 1.3) calc(var(--sy) * 1.3) 18px rgba(18, 50, 74, .24));
-    }
-    .prop.dragging img {
-      filter: drop-shadow(var(--sx-lift) var(--sy-lift) 22px rgba(18, 50, 74, .24));
-    }
-    .prop.pinged img {
-      filter:
-        drop-shadow(0 0 14px rgba(255, 204, 56, .62))
-        drop-shadow(var(--sx) var(--sy) 12px rgba(18, 50, 74, .20));
-    }
-
-    /* Mobile / touch GPUs: pure GPU-composited radial floor shadow (zero per-frame blur filter cost!) */
-    @media (hover: none), (pointer: coarse) {
-      .prop img,
-      .prop.dragging img,
-      .prop:not(.dragging) .prop-inner:hover img {
-        filter: none;
-        transition: none;
-      }
-      .prop.pinged img {
-        filter: brightness(1.08);
-      }
-      .prop-inner::before {
-        content: "";
-        position: absolute;
-        inset: 14% 8% -6% 8%;
-        z-index: -1;
-        border-radius: 50%;
-        background: radial-gradient(ellipse at center, rgba(18, 50, 74, .22) 0%, rgba(18, 50, 74, .08) 52%, rgba(18, 50, 74, 0) 76%);
-        transform: translate3d(var(--sx), var(--sy), 0);
-        pointer-events: none;
-        transition: transform .18s ease-out, opacity .18s ease-out;
-      }
-      .prop.dragging .prop-inner::before {
-        transform: translate3d(var(--sx-lift), var(--sy-lift), 0) scale(1.06);
-        opacity: .72;
-      }
-      .prop.pinged .prop-inner::before {
-        background: radial-gradient(ellipse at center, rgba(255, 204, 56, .52) 0%, rgba(255, 204, 56, .16) 55%, rgba(255, 204, 56, 0) 78%);
-        transform: translate3d(0, 0, 0) scale(1.18);
-      }
+    .prop.pinged .prop-inner::after {
+      content: "";
+      position: absolute;
+      inset: 10%;
+      z-index: -1;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255, 204, 56, .52) 0%, rgba(255, 204, 56, .16) 52%, rgba(255, 204, 56, 0) 76%);
+      pointer-events: none;
     }
 
     /* Tiny museum specimen label revealed on calm hover */
@@ -345,22 +311,18 @@
       pointer-events: none;
       transition: opacity .2s ease, transform .2s ease;
     }
-    .prop:not(.dragging) .prop-inner:hover .prop-label {
-      opacity: 1;
-      transform: translateX(-50%) translateY(0);
-    }
 
     /* Curated desktop composition around the central VDV clearing */
-    .prop.p-detector  { --x: 11%;   --y: 44%; --w: clamp(165px, 19vw, 272px); --r: -4deg; }
-    .prop.p-compass   { --x: 30%;   --y: 17%; --w: clamp(104px, 10.8vw, 152px); --r: -8deg; }
-    .prop.p-doubloon  { --x: 52%;   --y: 13%; --w: clamp(68px,  6.8vw,  98px);  --r: 10deg; }
-    .prop.p-key       { --x: 69%;   --y: 20%; --w: clamp(74px,  7.4vw, 106px);  --r: 22deg; }
-    .prop.p-sunmask   { --x: 84%;   --y: 25%; --w: clamp(128px, 13.8vw, 196px); --r: 7deg; }
-    .prop.p-watch     { --x: 88%;   --y: 59%; --w: clamp(102px, 10.6vw, 150px); --r: -7deg; }
-    .prop.p-crown     { --x: 74%;   --y: 83%; --w: clamp(124px, 13.2vw, 186px); --r: 5deg; }
-    .prop.p-ring      { --x: 56%;   --y: 85%; --w: clamp(66px,  6.6vw,  96px);  --r: -12deg; }
-    .prop.p-spyglass  { --x: 37%;   --y: 84%; --w: clamp(120px, 12.6vw, 178px); --r: -6deg; }
-    .prop.p-chest     { --x: 18%;   --y: 80%; --w: clamp(114px, 11.8vw, 166px); --r: -5deg; }
+    .prop.p-detector  { --x: 11%;   --y: 44%; --w: clamp(185px, 21vw, 300px); --r: -4deg; }
+    .prop.p-compass   { --x: 30%;   --y: 17%; --w: clamp(118px, 12.2vw, 172px); --r: -8deg; }
+    .prop.p-doubloon  { --x: 52%;   --y: 13%; --w: clamp(80px,  8.0vw, 114px);  --r: 10deg; }
+    .prop.p-key       { --x: 69%;   --y: 20%; --w: clamp(84px,  8.4vw, 120px);  --r: 22deg; }
+    .prop.p-sunmask   { --x: 84%;   --y: 25%; --w: clamp(144px, 15.6vw, 222px); --r: 7deg; }
+    .prop.p-watch     { --x: 88%;   --y: 59%; --w: clamp(116px, 12.0vw, 170px); --r: -7deg; }
+    .prop.p-crown     { --x: 74%;   --y: 83%; --w: clamp(140px, 14.8vw, 210px); --r: 5deg; }
+    .prop.p-ring      { --x: 56%;   --y: 85%; --w: clamp(78px,  7.8vw, 112px);  --r: -12deg; }
+    .prop.p-spyglass  { --x: 37%;   --y: 84%; --w: clamp(134px, 14.2vw, 202px); --r: -6deg; }
+    .prop.p-chest     { --x: 18%;   --y: 80%; --w: clamp(128px, 13.4vw, 188px); --r: -5deg; }
 
     .hint {
       position: absolute;
@@ -635,13 +597,21 @@
 
     @media (max-width: 760px) {
       :root { --frame: 6px; --body-size: 18px; }
-      .prop.p-compass  { --x: 20%; --y: 16%; --w: 28vw; --r: -8deg; }
-      .prop.p-doubloon { --x: 52%; --y: 11%; --w: 17vw; --r: 10deg; }
-      .prop.p-sunmask  { --x: 80%; --y: 18%; --w: 32vw; --r: 7deg; }
-      .prop.p-detector { --x: 18%; --y: 74%; --w: 36vw; --r: -5deg; }
-      .prop.p-crown    { --x: 78%; --y: 74%; --w: 32vw; --r: 6deg; }
-      .prop.p-ring     { --x: 51%; --y: 86%; --w: 17vw; --r: -12deg; }
-      .prop.p-watch    { --x: 84%; --y: 89%; --w: 22vw; --r: -6deg; }
+      /* Prevent mobile browser URL-bar retraction from jumping a fixed bottom border */
+      html { background: var(--paper); }
+      body { background: var(--paper); border-bottom: var(--frame) solid var(--rim); }
+      .frame { top: var(--frame); left: var(--frame); right: var(--frame); bottom: auto; height: 120lvh; }
+      .edge.b { display: none; }
+      .edge.l, .edge.r { bottom: auto; height: 120lvh; }
+      .sound-toggle { top: calc(var(--frame) + 10px); right: calc(var(--frame) + 12px); }
+
+      .prop.p-compass  { --x: 20%; --y: 16%; --w: 32vw; --r: -8deg; }
+      .prop.p-doubloon { --x: 52%; --y: 11%; --w: 20vw; --r: 10deg; }
+      .prop.p-sunmask  { --x: 80%; --y: 19%; --w: 36vw; --r: 7deg; }
+      .prop.p-detector { --x: 18%; --y: 74%; --w: 40vw; --r: -5deg; }
+      .prop.p-crown    { --x: 78%; --y: 74%; --w: 36vw; --r: 6deg; }
+      .prop.p-ring     { --x: 51%; --y: 86%; --w: 20vw; --r: -12deg; }
+      .prop.p-watch    { --x: 84%; --y: 89%; --w: 25vw; --r: -6deg; }
       .prop.p-chest,
       .prop.p-spyglass,
       .prop.p-key      { display: none; }
@@ -686,61 +656,61 @@
       <canvas id="fx" aria-hidden="true"></canvas>
       <div class="prop p-detector" data-depth="18" data-outx="-1" data-outy="0" data-mat="metal" data-detector="1">
         <div class="prop-inner">
-          <img src="assets/props/detector.png" alt="Treasure Hunter metal detector from Shore Sweeper" width="463" height="540">
+          <img src="assets/props/detector.png" alt="Treasure Hunter metal detector from Shore Sweeper" width="519" height="598" decoding="async">
           <span class="prop-label">Treasure Hunter</span>
         </div>
       </div>
       <div class="prop p-compass" data-depth="14" data-outx="-0.8" data-outy="-0.9" data-mat="wood" data-metal="1">
         <div class="prop-inner">
-          <img src="assets/props/compass.png" alt="Ship's compass from Shore Sweeper" width="420" height="377">
+          <img src="assets/props/compass.png" alt="Ship's compass from Shore Sweeper" width="476" height="435" decoding="async">
           <span class="prop-label">Ship's Compass</span>
         </div>
       </div>
       <div class="prop p-doubloon" data-depth="22" data-outx="0.2" data-outy="-1" data-mat="coin" data-metal="1">
         <div class="prop-inner">
-          <img src="assets/props/doubloon.png" alt="Gold doubloon from Shore Sweeper" width="270" height="300">
+          <img src="assets/props/doubloon.png" alt="Gold doubloon from Shore Sweeper" width="326" height="358" decoding="async">
           <span class="prop-label">Gold Doubloon</span>
         </div>
       </div>
       <div class="prop p-key" data-depth="12" data-outx="0.6" data-outy="-0.8" data-mat="coin" data-metal="1">
         <div class="prop-inner">
-          <img src="assets/props/key.png" alt="Skeleton key from Shore Sweeper" width="360" height="346">
+          <img src="assets/props/key.png" alt="Skeleton key from Shore Sweeper" width="416" height="404" decoding="async">
           <span class="prop-label">Skeleton Key</span>
         </div>
       </div>
       <div class="prop p-sunmask" data-depth="19" data-outx="1" data-outy="-0.7" data-mat="metal" data-metal="1">
         <div class="prop-inner">
-          <img src="assets/props/sun-mask.png" alt="Sun mask from Shore Sweeper" width="376" height="440">
+          <img src="assets/props/sun-mask.png" alt="Sun mask from Shore Sweeper" width="432" height="498" decoding="async">
           <span class="prop-label">Sun Mask</span>
         </div>
       </div>
       <div class="prop p-watch" data-depth="15" data-outx="1" data-outy="0.2" data-mat="coin" data-metal="1">
         <div class="prop-inner">
-          <img src="assets/props/watch.png" alt="Pocket watch from Shore Sweeper" width="344" height="380">
+          <img src="assets/props/watch.png" alt="Pocket watch from Shore Sweeper" width="400" height="438" decoding="async">
           <span class="prop-label">Pocket Watch</span>
         </div>
       </div>
       <div class="prop p-crown" data-depth="20" data-outx="0.8" data-outy="0.9" data-mat="metal" data-metal="1">
         <div class="prop-inner">
-          <img src="assets/props/crown.png" alt="Gold crown from Shore Sweeper" width="420" height="348">
+          <img src="assets/props/crown.png" alt="Gold crown from Shore Sweeper" width="476" height="406" decoding="async">
           <span class="prop-label">Gold Crown</span>
         </div>
       </div>
       <div class="prop p-ring" data-depth="24" data-outx="0.3" data-outy="1" data-mat="coin" data-metal="1">
         <div class="prop-inner">
-          <img src="assets/props/ruby-ring.png" alt="Ruby ring from Shore Sweeper" width="248" height="320">
+          <img src="assets/props/ruby-ring.png" alt="Ruby ring from Shore Sweeper" width="304" height="378" decoding="async">
           <span class="prop-label">Ruby Ring</span>
         </div>
       </div>
       <div class="prop p-spyglass" data-depth="16" data-outx="-0.3" data-outy="1" data-mat="wood" data-metal="1">
         <div class="prop-inner">
-          <img src="assets/props/spyglass.png" alt="Brass spyglass from Shore Sweeper" width="420" height="321">
+          <img src="assets/props/spyglass.png" alt="Brass spyglass from Shore Sweeper" width="476" height="379" decoding="async">
           <span class="prop-label">Spyglass</span>
         </div>
       </div>
       <div class="prop p-chest" data-depth="14" data-outx="-0.85" data-outy="0.85" data-mat="wood" data-metal="1">
         <div class="prop-inner">
-          <img src="assets/props/chest.png" alt="Captain's chest from Shore Sweeper" width="420" height="383">
+          <img src="assets/props/chest.png" alt="Captain's chest from Shore Sweeper" width="476" height="441" decoding="async">
           <span class="prop-label">Captain's Chest</span>
         </div>
       </div>
@@ -847,14 +817,9 @@
       return t * t * (3 - 2 * t);
     };
 
-    /* ---------- Warm wood foley + Shore Sweeper pentatonic kalimba detector (pop-free) ---------- */
-    // Default subtle audio on desktop; default silent on mobile touch (zero music ducking/crackle) unless toggled on
-    let soundOn = !isTouch;
-    try {
-      const saved = localStorage.getItem('vdv-sound');
-      if (saved === 'on') soundOn = true;
-      else if (saved === 'off') soundOn = false;
-    } catch {}
+    /* ---------- Warm wood foley + Shore Sweeper pentatonic kalimba detector (zero-delay WAV, pop-free) ---------- */
+    let soundOn = true;
+    try { soundOn = localStorage.getItem('vdv-sound') !== 'off'; } catch {}
     function syncSoundUI() {
       soundBtn.setAttribute('aria-pressed', String(soundOn));
       soundLabel.textContent = soundOn ? 'sound: on' : 'sound: off';
@@ -862,48 +827,41 @@
     syncSoundUI();
 
     const PENTATONIC = [0, 2, 4, 7, 9, 12]; // Shore Sweeper DetectorSounds.cs pentatonic + octave
-    const SFX_URL = { tap: 'assets/sfx/tap.mp3', kalimba: 'assets/sfx/kalimba.mp3' };
+    const SFX_URL = { tap: 'assets/sfx/tap.wav', kalimba: 'assets/sfx/kalimba.wav' };
     const sfxRaw = Object.create(null);
     const sfxBuf = Object.create(null);
-    const sfxDecoding = Object.create(null);
-    let audioCtx = null, audioOut = null, sfxPrefetched = false, lastTapAt = 0;
+    const sfxDecodePromise = Object.create(null);
+    let audioCtx = null, lastTapAt = 0;
 
-    function decodeOne(key) {
-      if (!audioCtx || !sfxRaw[key] || sfxBuf[key] || sfxDecoding[key]) return;
-      sfxDecoding[key] = true;
-      audioCtx.decodeAudioData(sfxRaw[key].slice(0))
-        .then(buf => { sfxBuf[key] = buf; })
-        .catch(() => {});
+    // Prefetch tiny uncompressed WAVs immediately (~17 KB total, zero AudioContext, zero autoplay)
+    const sfxFetchPromises = Object.create(null);
+    for (const [key, url] of Object.entries(SFX_URL)) {
+      sfxFetchPromises[key] = fetch(url)
+        .then(r => r.ok ? r.arrayBuffer() : null)
+        .then(ab => { if (ab) sfxRaw[key] = ab; return ab; })
+        .catch(() => null);
     }
-    function prefetchAudio() {
-      if (!soundOn || sfxPrefetched) return;
-      sfxPrefetched = true;
-      for (const [key, url] of Object.entries(SFX_URL)) {
-        fetch(url)
-          .then(r => r.ok ? r.arrayBuffer() : null)
-          .then(ab => {
-            if (!ab) return;
-            sfxRaw[key] = ab;
-            if (audioCtx) decodeOne(key);
-          })
-          .catch(() => {});
-      }
+
+    function ensureDecoded(key) {
+      if (sfxBuf[key]) return Promise.resolve(sfxBuf[key]);
+      if (!audioCtx) return Promise.resolve(null);
+      if (sfxDecodePromise[key]) return sfxDecodePromise[key];
+      const readyRaw = sfxRaw[key] ? Promise.resolve(sfxRaw[key]) : sfxFetchPromises[key];
+      sfxDecodePromise[key] = readyRaw.then(ab => {
+        if (!ab || !audioCtx) return null;
+        return audioCtx.decodeAudioData(ab.slice(0))
+          .then(buf => { sfxBuf[key] = buf; return buf; })
+          .catch(() => null);
+      });
+      return sfxDecodePromise[key];
     }
+
     function ensureAudio() {
-      if (!soundOn) return;
+      if (!soundOn) return Promise.resolve(false);
       if (!audioCtx) {
         const AC = window.AudioContext || window.webkitAudioContext;
-        if (!AC) return;
+        if (!AC) return Promise.resolve(false);
         audioCtx = new AC();
-        // Gentle limiter prevents speaker clipping on rapid overlapping notes
-        const comp = audioCtx.createDynamicsCompressor();
-        comp.threshold.value = -14;
-        comp.knee.value = 18;
-        comp.ratio.value = 6;
-        comp.attack.value = 0.003;
-        comp.release.value = 0.12;
-        comp.connect(audioCtx.destination);
-        audioOut = comp;
         // Silent 1-sample unlock for clean iOS/mobile audio wake
         try {
           const z = audioCtx.createBuffer(1, 1, audioCtx.sampleRate);
@@ -911,41 +869,61 @@
           s.buffer = z; s.connect(audioCtx.destination); s.start(0);
         } catch {}
       }
-      if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
-      prefetchAudio();
-      for (const key of Object.keys(SFX_URL)) decodeOne(key);
+      const p = audioCtx.state !== 'running'
+        ? audioCtx.resume().then(() => audioCtx.state === 'running').catch(() => false)
+        : Promise.resolve(true);
+      for (const key of Object.keys(SFX_URL)) ensureDecoded(key);
+      return p;
     }
-    if (!isTouch) hero.addEventListener('pointerenter', prefetchAudio, { once: true });
 
-    function playBuffer(key, gain = 0.14, rate = 1.0, jitter = 0.05) {
-      if (!soundOn || !audioCtx || !audioOut || !sfxBuf[key] || audioCtx.state !== 'running') return;
+    // Wake AudioContext on earliest touch/pointer gesture so mobile audio is hot immediately
+    const warmAudio = () => { if (soundOn) ensureAudio(); };
+    document.addEventListener('touchstart', warmAudio, { passive: true });
+    document.addEventListener('touchend', warmAudio, { passive: true });
+    document.addEventListener('pointerdown', warmAudio, { passive: true });
+
+    function playBufferNow(buf, gain, rate, jitter) {
+      if (!soundOn || !audioCtx || !buf || audioCtx.state !== 'running') return;
       try {
-        const buf = sfxBuf[key];
         const src = audioCtx.createBufferSource();
         src.buffer = buf;
-        const playRate = clamp(rate + (jitter ? (Math.random() - 0.5) * jitter : 0), 0.72, 2.6);
+        const playRate = clamp(rate + (jitter ? (Math.random() - 0.5) * jitter : 0), 0.72, 3.2);
         src.playbackRate.value = playRate;
 
         const dur = buf.duration / playRate;
-        const tStart = audioCtx.currentTime + 0.01;
-        const tEnd = tStart + Math.max(0.04, dur - 0.008);
-        const vol = clamp(gain * (isTouch ? 0.8 : 1.0), 0.01, 0.26);
+        const tStart = audioCtx.currentTime + 0.004;
+        const tEnd = tStart + Math.max(0.03, dur);
+        const fadeIn = Math.min(0.004, dur * 0.12);
+        const fadeOut = Math.min(0.024, dur * 0.32);
+        const vol = clamp(gain, 0.01, 0.28);
 
-        // Smooth fade-in and fade-out envelope prevents all click/pop artifacts
         const g = audioCtx.createGain();
         g.gain.setValueAtTime(0.0001, tStart);
-        g.gain.linearRampToValueAtTime(vol, tStart + 0.006);
-        g.gain.setValueAtTime(vol, Math.max(tStart + 0.012, tEnd - 0.032));
+        g.gain.linearRampToValueAtTime(vol, tStart + fadeIn);
+        g.gain.setValueAtTime(vol, Math.max(tStart + fadeIn + 0.002, tEnd - fadeOut));
         g.gain.exponentialRampToValueAtTime(0.0001, tEnd);
 
         src.connect(g);
-        g.connect(audioOut);
+        g.connect(audioCtx.destination);
         src.start(tStart);
-        src.stop(tEnd + 0.01);
+        src.stop(tEnd + 0.005);
       } catch {}
     }
 
-    function playTap(gain = 0.14, rate = 1.0, cooldownMs = 70) {
+    function playBuffer(key, gain = 0.14, rate = 1.0, jitter = 0.05) {
+      if (!soundOn) return;
+      if (audioCtx && audioCtx.state === 'running' && sfxBuf[key]) {
+        playBufferNow(sfxBuf[key], gain, rate, jitter);
+        return;
+      }
+      // Guarantee first tap plays cleanly once AudioContext resumes and WAV decodes
+      ensureAudio().then(ok => {
+        if (!ok) return;
+        ensureDecoded(key).then(buf => { if (buf) playBufferNow(buf, gain, rate, jitter); });
+      });
+    }
+
+    function playTap(gain = 0.14, rate = 1.0, cooldownMs = 40) {
       const now = performance.now();
       if (cooldownMs && now - lastTapAt < cooldownMs) return;
       lastTapAt = now;
@@ -955,11 +933,11 @@
     function playPentatonicBeep(prox) {
       const idx = clamp(Math.floor(prox * PENTATONIC.length), 0, PENTATONIC.length - 1);
       const pitch = Math.pow(2, PENTATONIC[idx] / 12);
-      const vol = 0.06 + prox * 0.14;
+      const vol = 0.07 + prox * 0.15;
       playBuffer('kalimba', vol, pitch, 0);
       // Subtle fifth harmonic when directly over a find (matching DetectorSounds.cs two-tone)
       if (prox >= 0.78) {
-        playBuffer('kalimba', vol * 0.45, pitch * 1.498, 0);
+        playBuffer('kalimba', vol * 0.42, pitch * 1.498, 0);
       }
     }
 
@@ -967,13 +945,10 @@
       soundOn = !soundOn;
       try { localStorage.setItem('vdv-sound', soundOn ? 'on' : 'off'); } catch {}
       syncSoundUI();
-      if (soundOn) {
-        ensureAudio();
-        setTimeout(() => playTap(0.09, 1.15, 0), 40);
-      }
+      if (soundOn) playTap(0.11, 1.15, 0);
     });
 
-    /* ---------- Props physics, dynamic sunlight shadows & working detector ---------- */
+    /* ---------- Props physics & working detector (zero per-frame style recalc) ---------- */
     const props = Array.from(document.querySelectorAll('.prop')).map((el, i) => ({
       el,
       inner: el.querySelector('.prop-inner'),
@@ -988,7 +963,7 @@
       ox: 0, oy: 0,
       targetOx: 0, targetOy: 0,
       vx: 0, vy: 0,
-      spin: 0, omega: 0,
+      spin: 0, omega: 0, dragTilt: 0,
       px: 0, py: 0, bob: 0,
       anchorPtrX: 0, anchorPtrY: 0,
       returning: false,
@@ -1008,30 +983,11 @@
     let scrollP = 0, lastAppliedScrollP = -1, raf = 0, visible = true;
     let t0 = performance.now(), lastNow = t0, topZ = 10;
 
-    function updateSunShadow(p) {
-      if (!tableW || !tableH) return;
-      // Upper-right warm sunlight source matching the paper's sunlit glow (84%, 6%)
-      const sunX = tableW * 0.84;
-      const sunY = tableH * 0.06;
-      const x = p.baseX + p.ox + p.px;
-      const y = p.baseY + p.oy + p.py;
-      const dx = x - sunX;
-      const dy = y - sunY;
-      const d = Math.hypot(dx, dy) || 1;
-      // Shadow falls gently away from upper-right sun, stronger down-left
-      const sx = clamp((dx / d) * 14, -15, 11);
-      const sy = clamp((dy / d) * 14 + 5, 5, 19);
-      p.el.style.setProperty('--sx', `${sx.toFixed(1)}px`);
-      p.el.style.setProperty('--sy', `${sy.toFixed(1)}px`);
-      p.el.style.setProperty('--sx-lift', `${(sx * 1.85).toFixed(1)}px`);
-      p.el.style.setProperty('--sy-lift', `${(sy * 1.85 + 6).toFixed(1)}px`);
-    }
-
     function measureLayout() {
       const tb = table.getBoundingClientRect();
       tableW = tb.width;
       tableH = tb.height;
-      fxDpr = Math.min(2, window.devicePixelRatio || 1);
+      fxDpr = isTouch ? 1 : Math.min(2, window.devicePixelRatio || 1);
       if (tableW && tableH) {
         fxCanvas.width = Math.round(tableW * fxDpr);
         fxCanvas.height = Math.round(tableH * fxDpr);
@@ -1049,11 +1005,10 @@
         const h = w * aspect;
         p.w = w;
         p.h = h;
-        p.halfW = w * 0.44;
-        p.halfH = h * 0.44;
-        p.radius = Math.min(w, h) * 0.36;
+        p.halfW = w * 0.39;
+        p.halfH = h * 0.39;
+        p.radius = Math.min(w, h) * 0.32;
         clampToTable(p, false);
-        updateSunShadow(p);
       }
     }
 
@@ -1083,9 +1038,9 @@
           if (bounce && p.vy > 0) { hitSpeed = Math.max(hitSpeed, p.vy); p.vy = -p.vy * 0.5; p.omega += p.vx * 0.002; }
         }
       }
-      if (hitSpeed > 85) {
-        const norm = clamp(hitSpeed / 1000, 0.1, 1);
-        playTap(0.05 + norm * 0.17, 0.90 + norm * 0.12, 75);
+      if (hitSpeed > 28) {
+        const norm = clamp(hitSpeed / 850, 0.12, 1);
+        playTap(0.06 + norm * 0.18, 0.90 + norm * 0.12, 40);
       }
     }
 
@@ -1100,7 +1055,6 @@
       if (!p.dragging) return;
       p.dragging = false;
       p.el.classList.remove('dragging');
-      p.el.style.setProperty('--drag-tilt', '0deg');
       if (p.isDetector) clearPinged();
       if (p.pointerId !== null) {
         try { p.inner.releasePointerCapture(p.pointerId); } catch {}
@@ -1199,9 +1153,9 @@
         clearPinged();
         return false;
       }
-      // Exact red-and-gold coil center relative to detector center: (-0.260 * w, +0.387 * h)
-      const coilX = detectorProp.baseX + detectorProp.ox - detectorProp.w * 0.26;
-      const coilY = detectorProp.baseY + detectorProp.oy + detectorProp.h * 0.387;
+      // Exact red-and-gold coil center relative to padded detector image (519x598): (-0.220 * w, +0.334 * h)
+      const coilX = detectorProp.baseX + detectorProp.ox - detectorProp.w * 0.22;
+      const coilY = detectorProp.baseY + detectorProp.oy + detectorProp.h * 0.334;
 
       let best = null, bestDist = 230;
       for (const p of props) {
@@ -1299,22 +1253,29 @@
           p.oy += (p.targetOy - p.oy) * dragFollow;
           clampToTable(p, false);
           const handVx = (p.ox - prevOx) / dt;
-          const tilt = clamp(handVx * 0.014, -14, 14);
-          p.el.style.setProperty('--drag-tilt', `${tilt.toFixed(1)}deg`);
+          const targetTilt = clamp(handVx * 0.012, -12, 12);
+          p.dragTilt += (targetTilt - p.dragTilt) * (1 - Math.exp(-16 * dt));
         } else if (p.returning) {
           const retLerp = 1 - Math.exp(-8.5 * dt);
           p.ox *= (1 - retLerp);
           p.oy *= (1 - retLerp);
           p.spin *= (1 - retLerp);
+          p.dragTilt *= (1 - retLerp);
           p.anchorPtrX *= (1 - retLerp);
           p.anchorPtrY *= (1 - retLerp);
-          if (Math.hypot(p.ox, p.oy) < 0.3 && Math.abs(p.spin) < 0.01) {
-            p.ox = p.oy = p.spin = 0;
+          if (Math.hypot(p.ox, p.oy) < 0.3 && Math.abs(p.spin) < 0.01 && Math.abs(p.dragTilt) < 0.05) {
+            p.ox = p.oy = p.spin = p.dragTilt = 0;
             p.returning = false;
           } else {
             anyDynamic = true;
           }
         } else {
+          if (Math.abs(p.dragTilt) > 0.05) {
+            p.dragTilt *= Math.exp(-12 * dt);
+            anyDynamic = true;
+          } else {
+            p.dragTilt = 0;
+          }
           if (Math.abs(p.vx) > 2 || Math.abs(p.vy) > 2) {
             anyDynamic = true;
             p.ox += p.vx * dt;
@@ -1376,7 +1337,7 @@
               b.oy += ny * overlap * 0.7;
               b.vx += nx * overlap * 8;
               b.vy += ny * overlap * 8;
-              if (overlap > 3.5) playTap(clamp(overlap * 0.014, 0.05, 0.18), 0.96, 85);
+              if (overlap > 2.2) playTap(clamp(overlap * 0.016, 0.07, 0.20), 0.96, 55);
               clampToTable(b, true);
               anyDynamic = true;
             } else if (b.dragging && !a.dragging) {
@@ -1384,7 +1345,7 @@
               a.oy -= ny * overlap * 0.7;
               a.vx -= nx * overlap * 8;
               a.vy -= ny * overlap * 8;
-              if (overlap > 3.5) playTap(clamp(overlap * 0.014, 0.05, 0.18), 0.96, 85);
+              if (overlap > 2.2) playTap(clamp(overlap * 0.016, 0.07, 0.20), 0.96, 55);
               clampToTable(a, true);
               anyDynamic = true;
             } else if (!a.dragging && !b.dragging) {
@@ -1400,9 +1361,9 @@
                 b.vx += imp * nx; b.vy += imp * ny;
                 a.omega -= (nx * rvy - ny * rvx) * 0.002;
                 b.omega += (nx * rvy - ny * rvx) * 0.002;
-                if (imp > 65) {
-                  const norm = clamp(imp / 850, 0.12, 1);
-                  playTap(0.06 + norm * 0.19, 0.90 + norm * 0.12, 75);
+                if (imp > 28) {
+                  const norm = clamp(imp / 750, 0.14, 1);
+                  playTap(0.07 + norm * 0.19, 0.90 + norm * 0.12, 40);
                 }
               }
               clampToTable(a, true);
@@ -1416,16 +1377,16 @@
       if (updateDetectorSweep(now)) anyDynamic = true;
       if (drawRadarFX(now)) anyDynamic = true;
 
-      // Apply final transforms & dynamic upper-right sunlight shadows
+      // Apply final GPU-composited transforms (zero CSS variable mutations per frame!)
       for (const p of props) {
         if (!p.active) continue;
-        const moved = p.dragging || p.returning || Math.abs(p.vx) > 2 || Math.abs(p.vy) > 2 || Math.abs(p.spin) > 0.004;
+        const moved = p.dragging || p.returning || Math.abs(p.vx) > 2 || Math.abs(p.vy) > 2 || Math.abs(p.spin) > 0.004 || Math.abs(p.dragTilt) > 0.05;
         if (ambientMotion || moved || scrollChanged) {
           const tx = p.ox + p.px + p.outX * part * 75;
           const ty = p.oy + p.py + p.bob + p.outY * part * 55;
-          const rot = p.spin ? ` rotate(${(p.spin * 57.2958).toFixed(2)}deg)` : '';
+          const totalDeg = p.spin * 57.2958 + p.dragTilt;
+          const rot = Math.abs(totalDeg) > 0.04 ? ` rotate(${totalDeg.toFixed(2)}deg)` : '';
           p.el.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0)${rot}`;
-          if (moved) updateSunShadow(p);
         }
       }
 
@@ -1458,6 +1419,10 @@
     };
     document.getElementById('top').addEventListener('click', scrollTop);
     document.getElementById('back-top').addEventListener('click', scrollTop);
+    document.querySelector('.read').addEventListener('click', e => {
+      e.preventDefault();
+      document.getElementById('text').scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth' });
+    });
 
     addEventListener('scroll', onScroll, { passive: true });
     addEventListener('resize', () => {
