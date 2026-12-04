@@ -46,12 +46,12 @@
       --h2-size: max(27px, calc(39 * var(--u)));
       --arrow: max(17px, calc(21 * var(--u)));
 
-      --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='256' height='256'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.06 0 0 0 0 0.14 0 0 0 0 0.22 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+      --grain: url("assets/grain.png");
     }
 
     * { box-sizing: border-box; }
     html {
-      background: var(--grain) repeat, var(--rim);
+      background: var(--rim);
       scrollbar-width: none;
       overscroll-behavior-y: none;
       -webkit-text-size-adjust: 100%;
@@ -83,7 +83,6 @@
         radial-gradient(ellipse 75% 44% at 18% 96%, rgba(95, 224, 210, .11), rgba(95, 224, 210, 0) 64%),
         linear-gradient(180deg, #fef9ec 0%, var(--paper) 54%, #faf0d8 100%);
       overflow: hidden;
-      isolation: isolate;
     }
     .paper::after {
       content: "";
@@ -91,9 +90,8 @@
       inset: 0;
       z-index: 4;
       background: var(--grain) repeat;
-      background-size: 256px 256px;
-      opacity: .11;
-      mix-blend-mode: multiply;
+      background-size: 128px 128px;
+      opacity: .72;
       pointer-events: none;
     }
 
@@ -111,7 +109,7 @@
     .edge {
       position: fixed;
       z-index: 10;
-      background: var(--grain) repeat, var(--rim);
+      background: var(--rim);
       pointer-events: none;
     }
     .edge.t { top: 0; left: 0; right: 0; height: var(--frame); }
@@ -206,21 +204,19 @@
       align-items: center;
       gap: 6px;
       padding: 5px 10px;
-      border: 1px solid rgba(13, 102, 132, .14);
+      border: 1px solid rgba(13, 102, 132, .16);
       border-radius: 999px;
-      background: rgba(253, 246, 230, .78);
-      backdrop-filter: blur(4px);
-      -webkit-backdrop-filter: blur(4px);
+      background: rgba(253, 246, 230, .92);
       font-family: "Courier Prime", monospace;
       font-size: 11px;
       letter-spacing: .07em;
-      color: rgba(18, 50, 74, .62);
+      color: rgba(18, 50, 74, .65);
       cursor: pointer;
-      transition: color .2s ease, border-color .2s ease, opacity .2s ease;
+      transition: color .2s ease, border-color .2s ease;
     }
     .sound-toggle:hover {
       color: var(--heading);
-      border-color: rgba(13, 102, 132, .32);
+      border-color: rgba(13, 102, 132, .34);
     }
     .sound-toggle svg {
       width: 13px;
@@ -249,8 +245,8 @@
       width: var(--w);
       --sx: -10px;
       --sy: 14px;
-      --sx-lift: -20px;
-      --sy-lift: 28px;
+      --sx-lift: -18px;
+      --sy-lift: 26px;
       transform-origin: 0 0;
       pointer-events: none;
       will-change: transform;
@@ -265,11 +261,11 @@
       cursor: grab;
       touch-action: none;
       transform: translate(-50%, -50%) rotate(var(--r, 0deg));
-      transition: transform .3s cubic-bezier(.22, 1, .36, 1);
+      transition: transform .26s cubic-bezier(.22, 1, .36, 1);
     }
     .prop.dragging .prop-inner {
       cursor: grabbing;
-      transform: translate(-50%, -50%) rotate(calc(var(--r, 0deg) + var(--drag-tilt, 0deg))) scale(1.11) translateY(-8px);
+      transform: translate(-50%, -50%) rotate(calc(var(--r, 0deg) + var(--drag-tilt, 0deg))) scale(1.10) translateY(-8px);
       transition: transform .08s linear;
     }
     .prop img {
@@ -279,28 +275,54 @@
       user-select: none;
       -webkit-user-drag: none;
       pointer-events: none;
-      filter:
-        drop-shadow(var(--sx) var(--sy) 16px rgba(18, 50, 74, .18))
-        drop-shadow(calc(var(--sx) * 0.25) calc(var(--sy) * 0.25) 4px rgba(18, 50, 74, .11));
-      transition: filter .24s cubic-bezier(.22, 1, .36, 1);
+      filter: drop-shadow(var(--sx) var(--sy) 12px rgba(18, 50, 74, .20));
+      transition: filter .22s ease;
     }
     .prop:not(.dragging) .prop-inner:hover {
       transform: translate(-50%, -50%) rotate(calc(var(--r, 0deg) * 0.5)) scale(1.06) translateY(-4px);
     }
     .prop:not(.dragging) .prop-inner:hover img {
-      filter:
-        drop-shadow(calc(var(--sx) * 1.35) calc(var(--sy) * 1.35) 22px rgba(18, 50, 74, .23))
-        drop-shadow(calc(var(--sx) * 0.35) calc(var(--sy) * 0.35) 7px rgba(18, 50, 74, .12));
+      filter: drop-shadow(calc(var(--sx) * 1.3) calc(var(--sy) * 1.3) 18px rgba(18, 50, 74, .24));
     }
     .prop.dragging img {
-      filter:
-        drop-shadow(var(--sx-lift) var(--sy-lift) 30px rgba(18, 50, 74, .25))
-        drop-shadow(calc(var(--sx-lift) * 0.3) calc(var(--sy-lift) * 0.3) 10px rgba(18, 50, 74, .12));
+      filter: drop-shadow(var(--sx-lift) var(--sy-lift) 22px rgba(18, 50, 74, .24));
     }
     .prop.pinged img {
       filter:
-        drop-shadow(0 0 18px rgba(255, 204, 56, .62))
-        drop-shadow(var(--sx) var(--sy) 16px rgba(18, 50, 74, .18));
+        drop-shadow(0 0 14px rgba(255, 204, 56, .62))
+        drop-shadow(var(--sx) var(--sy) 12px rgba(18, 50, 74, .20));
+    }
+
+    /* Mobile / touch GPUs: pure GPU-composited radial floor shadow (zero per-frame blur filter cost!) */
+    @media (hover: none), (pointer: coarse) {
+      .prop img,
+      .prop.dragging img,
+      .prop:not(.dragging) .prop-inner:hover img {
+        filter: none;
+        transition: none;
+      }
+      .prop.pinged img {
+        filter: brightness(1.08);
+      }
+      .prop-inner::before {
+        content: "";
+        position: absolute;
+        inset: 14% 8% -6% 8%;
+        z-index: -1;
+        border-radius: 50%;
+        background: radial-gradient(ellipse at center, rgba(18, 50, 74, .22) 0%, rgba(18, 50, 74, .08) 52%, rgba(18, 50, 74, 0) 76%);
+        transform: translate3d(var(--sx), var(--sy), 0);
+        pointer-events: none;
+        transition: transform .18s ease-out, opacity .18s ease-out;
+      }
+      .prop.dragging .prop-inner::before {
+        transform: translate3d(var(--sx-lift), var(--sy-lift), 0) scale(1.06);
+        opacity: .72;
+      }
+      .prop.pinged .prop-inner::before {
+        background: radial-gradient(ellipse at center, rgba(255, 204, 56, .52) 0%, rgba(255, 204, 56, .16) 55%, rgba(255, 204, 56, 0) 78%);
+        transform: translate3d(0, 0, 0) scale(1.18);
+      }
     }
 
     /* Tiny museum specimen label revealed on calm hover */
@@ -816,6 +838,8 @@
     const soundBtn = document.getElementById('sound-toggle');
     const soundLabel = document.getElementById('sound-label');
     const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const isTouch = matchMedia('(hover: none), (pointer: coarse)').matches;
+    const ambientMotion = !reduceMotion && !isTouch;
     const TAU = Math.PI * 2;
     const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
     const smoothstep = (a, b, x) => {
@@ -824,8 +848,13 @@
     };
 
     /* ---------- Warm wood foley + Shore Sweeper pentatonic kalimba detector (pop-free) ---------- */
-    let soundOn = true;
-    try { soundOn = localStorage.getItem('vdv-sound') !== 'off'; } catch {}
+    // Default subtle audio on desktop; default silent on mobile touch (zero music ducking/crackle) unless toggled on
+    let soundOn = !isTouch;
+    try {
+      const saved = localStorage.getItem('vdv-sound');
+      if (saved === 'on') soundOn = true;
+      else if (saved === 'off') soundOn = false;
+    } catch {}
     function syncSoundUI() {
       soundBtn.setAttribute('aria-pressed', String(soundOn));
       soundLabel.textContent = soundOn ? 'sound: on' : 'sound: off';
@@ -837,7 +866,7 @@
     const sfxRaw = Object.create(null);
     const sfxBuf = Object.create(null);
     const sfxDecoding = Object.create(null);
-    let audioCtx = null, sfxPrefetched = false, lastTapAt = 0;
+    let audioCtx = null, audioOut = null, sfxPrefetched = false, lastTapAt = 0;
 
     function decodeOne(key) {
       if (!audioCtx || !sfxRaw[key] || sfxBuf[key] || sfxDecoding[key]) return;
@@ -866,15 +895,30 @@
         const AC = window.AudioContext || window.webkitAudioContext;
         if (!AC) return;
         audioCtx = new AC();
+        // Gentle limiter prevents speaker clipping on rapid overlapping notes
+        const comp = audioCtx.createDynamicsCompressor();
+        comp.threshold.value = -14;
+        comp.knee.value = 18;
+        comp.ratio.value = 6;
+        comp.attack.value = 0.003;
+        comp.release.value = 0.12;
+        comp.connect(audioCtx.destination);
+        audioOut = comp;
+        // Silent 1-sample unlock for clean iOS/mobile audio wake
+        try {
+          const z = audioCtx.createBuffer(1, 1, audioCtx.sampleRate);
+          const s = audioCtx.createBufferSource();
+          s.buffer = z; s.connect(audioCtx.destination); s.start(0);
+        } catch {}
       }
       if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
       prefetchAudio();
       for (const key of Object.keys(SFX_URL)) decodeOne(key);
     }
-    hero.addEventListener('pointerenter', prefetchAudio, { once: true });
+    if (!isTouch) hero.addEventListener('pointerenter', prefetchAudio, { once: true });
 
     function playBuffer(key, gain = 0.14, rate = 1.0, jitter = 0.05) {
-      if (!soundOn || !audioCtx || !sfxBuf[key] || audioCtx.state !== 'running') return;
+      if (!soundOn || !audioCtx || !audioOut || !sfxBuf[key] || audioCtx.state !== 'running') return;
       try {
         const buf = sfxBuf[key];
         const src = audioCtx.createBufferSource();
@@ -883,19 +927,19 @@
         src.playbackRate.value = playRate;
 
         const dur = buf.duration / playRate;
-        const tStart = audioCtx.currentTime + 0.008;
-        const tEnd = tStart + Math.max(0.04, dur - 0.006);
-        const vol = clamp(gain, 0.01, 0.30);
+        const tStart = audioCtx.currentTime + 0.01;
+        const tEnd = tStart + Math.max(0.04, dur - 0.008);
+        const vol = clamp(gain * (isTouch ? 0.8 : 1.0), 0.01, 0.26);
 
         // Smooth fade-in and fade-out envelope prevents all click/pop artifacts
         const g = audioCtx.createGain();
         g.gain.setValueAtTime(0.0001, tStart);
-        g.gain.linearRampToValueAtTime(vol, tStart + 0.005);
-        g.gain.setValueAtTime(vol, Math.max(tStart + 0.01, tEnd - 0.03));
+        g.gain.linearRampToValueAtTime(vol, tStart + 0.006);
+        g.gain.setValueAtTime(vol, Math.max(tStart + 0.012, tEnd - 0.032));
         g.gain.exponentialRampToValueAtTime(0.0001, tEnd);
 
         src.connect(g);
-        g.connect(audioCtx.destination);
+        g.connect(audioOut);
         src.start(tStart);
         src.stop(tEnd + 0.01);
       } catch {}
@@ -957,11 +1001,11 @@
 
     const detectorProp = props.find(p => p.isDetector);
     const radarPulses = [];
-    let lastBeepAt = 0, pingedProp = null;
+    let lastBeepAt = 0, pingedProp = null, fxDirty = false;
 
     const ptr = { tx: 0, ty: 0, x: 0, y: 0 };
-    let tableW = 0, tableH = 0, fxDpr = 1;
-    let scrollP = 0, raf = 0, visible = true;
+    let tableW = 0, tableH = 0, fxDpr = 1, lastWinW = innerWidth;
+    let scrollP = 0, lastAppliedScrollP = -1, raf = 0, visible = true;
     let t0 = performance.now(), lastNow = t0, topZ = 10;
 
     function updateSunShadow(p) {
@@ -1192,6 +1236,7 @@
 
     function drawRadarFX(now) {
       if (!tableW || !tableH) return false;
+      if (radarPulses.length === 0 && !fxDirty) return false;
       fxCtx.setTransform(fxDpr, 0, 0, fxDpr, 0, 0);
       fxCtx.clearRect(0, 0, tableW, tableH);
       let active = false;
@@ -1210,6 +1255,7 @@
       }
       fxCtx.globalAlpha = 1;
       while (radarPulses.length && (now - radarPulses[0].t) > 850) radarPulses.shift();
+      fxDirty = active;
       return active;
     }
 
@@ -1219,21 +1265,26 @@
       lastNow = now;
       const t = (now - t0) / 1000;
 
-      const ptrLerp = 1 - Math.exp(-5.5 * dt);
-      ptr.x += (ptr.tx - ptr.x) * ptrLerp;
-      ptr.y += (ptr.ty - ptr.y) * ptrLerp;
+      if (ambientMotion) {
+        const ptrLerp = 1 - Math.exp(-5.5 * dt);
+        ptr.x += (ptr.tx - ptr.x) * ptrLerp;
+        ptr.y += (ptr.ty - ptr.y) * ptrLerp;
+      }
 
       const part = smoothstep(0.02, 0.9, scrollP);
-      const fade = 1 - smoothstep(0.08, 0.92, scrollP);
-
-      table.style.opacity = String(fade);
-      chart.style.opacity = String(fade);
-      chart.style.transform = `scale(${(1 + part * 0.05).toFixed(4)})`;
-      masthead.style.opacity = String(clamp(1 - scrollP * 1.85, 0, 1));
-      masthead.style.transform = `translate3d(0, ${(-scrollP * 26).toFixed(1)}px, 0)`;
+      const scrollChanged = Math.abs(scrollP - lastAppliedScrollP) > 0.0005;
+      if (scrollChanged) {
+        lastAppliedScrollP = scrollP;
+        const fade = 1 - smoothstep(0.08, 0.92, scrollP);
+        table.style.opacity = String(fade);
+        chart.style.opacity = String(fade);
+        chart.style.transform = `scale(${(1 + part * 0.05).toFixed(4)})`;
+        masthead.style.opacity = String(clamp(1 - scrollP * 1.85, 0, 1));
+        masthead.style.transform = `translate3d(0, ${(-scrollP * 26).toFixed(1)}px, 0)`;
+      }
 
       let anyDynamic = false;
-      const dragFollow = 1 - Math.exp(-34 * dt);
+      const dragFollow = isTouch ? 1 : (1 - Math.exp(-34 * dt));
       const friction = Math.exp(-3.8 * dt);
       const spinFriction = Math.exp(-5.0 * dt);
       const paraLerp = 1 - Math.exp(-6.0 * dt);
@@ -1286,7 +1337,7 @@
             p.spin *= Math.exp(-2.8 * dt);
             anyDynamic = true;
           }
-          if (!reduceMotion) {
+          if (ambientMotion) {
             const targetPx = (ptr.x - p.anchorPtrX) * -p.depth;
             const targetPy = (ptr.y - p.anchorPtrY) * -p.depth;
             p.px += (targetPx - p.px) * paraLerp;
@@ -1368,16 +1419,17 @@
       // Apply final transforms & dynamic upper-right sunlight shadows
       for (const p of props) {
         if (!p.active) continue;
-        const tx = p.ox + p.px + p.outX * part * 75;
-        const ty = p.oy + p.py + p.bob + p.outY * part * 55;
-        const rot = p.spin ? ` rotate(${(p.spin * 57.2958).toFixed(2)}deg)` : '';
-        p.el.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0)${rot}`;
-        if (p.dragging || p.returning || Math.abs(p.vx) > 2 || Math.abs(p.vy) > 2) {
-          updateSunShadow(p);
+        const moved = p.dragging || p.returning || Math.abs(p.vx) > 2 || Math.abs(p.vy) > 2 || Math.abs(p.spin) > 0.004;
+        if (ambientMotion || moved || scrollChanged) {
+          const tx = p.ox + p.px + p.outX * part * 75;
+          const ty = p.oy + p.py + p.bob + p.outY * part * 55;
+          const rot = p.spin ? ` rotate(${(p.spin * 57.2958).toFixed(2)}deg)` : '';
+          p.el.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0)${rot}`;
+          if (moved) updateSunShadow(p);
         }
       }
 
-      if (visible && !document.hidden && (!reduceMotion || anyDynamic)) {
+      if (visible && !document.hidden && (ambientMotion || anyDynamic)) {
         raf = requestAnimationFrame(tick);
       }
     }
@@ -1391,10 +1443,8 @@
 
     function onScroll() {
       scrollP = clamp(scrollY / (innerHeight * 0.76), 0, 1);
-      const was = visible;
       visible = scrollP < 0.999;
-      if (reduceMotion) tick(performance.now());
-      else if (visible && !was) start();
+      start();
     }
 
     const scrollTop = e => {
@@ -1410,8 +1460,14 @@
     document.getElementById('back-top').addEventListener('click', scrollTop);
 
     addEventListener('scroll', onScroll, { passive: true });
-    addEventListener('resize', () => { measureLayout(); start(); });
-    document.addEventListener('visibilitychange', () => { if (!document.hidden && visible) start(); });
+    addEventListener('resize', () => {
+      // Ignore mobile browser URL-bar height-only resize jitter during scroll
+      if (isTouch && Math.abs(innerWidth - lastWinW) < 12) return;
+      lastWinW = innerWidth;
+      measureLayout();
+      start();
+    });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && visible && ambientMotion) start(); });
 
     /* ---------- Click-to-inspect Screenshot Lightbox ---------- */
     const shots = Array.from(document.querySelectorAll('.shot[data-shot]'));
