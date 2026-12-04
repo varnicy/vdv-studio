@@ -650,7 +650,7 @@
     </div>
   </div>
 
-  <button class="sound-toggle" id="sound-toggle" type="button" aria-pressed="true" aria-label="Toggle tactile sound effects">
+  <button class="sound-toggle" id="sound-toggle" type="button" aria-pressed="true" aria-label="Toggle tactile sound">
     <svg viewBox="0 0 20 20" aria-hidden="true">
       <path d="M3 8h3.5L11 4.5v11L6.5 12H3z"/>
       <path class="sound-wave" d="M14 7.5a3.5 3.5 0 0 1 0 5M16.2 5.5a6.5 6.5 0 0 1 0 9"/>
@@ -823,7 +823,7 @@
       return t * t * (3 - 2 * t);
     };
 
-    /* ---------- Whisper-subtle real recorded foley (zero autoplay) ---------- */
+    /* ---------- Single warm wood foley sound (pop-free envelope, zero autoplay) ---------- */
     let soundOn = true;
     try { soundOn = localStorage.getItem('vdv-sound') !== 'off'; } catch {}
     function syncSoundUI() {
@@ -832,78 +832,66 @@
     }
     syncSoundUI();
 
-    const SFX_FILES = {
-      tink1:  'assets/sfx/metal_tink_1.mp3',
-      tink2:  'assets/sfx/metal_tink_2.mp3',
-      tink3:  'assets/sfx/metal_tink_3.mp3',
-      mlight: 'assets/sfx/metal_light_1.mp3',
-      mheavy: 'assets/sfx/metal_heavy.mp3',
-      wood:   'assets/sfx/wood_1.mp3',
-      wheavy: 'assets/sfx/wood_heavy.mp3',
-      pickup: 'assets/sfx/pickup.mp3',
-      beep:   'assets/sfx/detector_beep.mp3',
-      click:  'assets/sfx/ui_click.mp3',
-    };
-    let audioCtx = null, masterGain = null, loadingSfx = false;
-    const buffers = Object.create(null);
-    const lastPlayed = Object.create(null);
-
+    let audioCtx = null, tapBuffer = null, tapRaw = null, tapFetching = false, tapDecoding = false, lastTapAt = 0;
+    function prefetchTap() {
+      if (!soundOn || tapFetching || tapRaw || tapBuffer) return;
+      tapFetching = true;
+      fetch('assets/sfx/tap.mp3')
+        .then(r => r.ok ? r.arrayBuffer() : null)
+        .then(ab => {
+          tapRaw = ab;
+          if (audioCtx && tapRaw && !tapBuffer && !tapDecoding) decodeTap();
+        })
+        .catch(() => {});
+    }
+    function decodeTap() {
+      if (!audioCtx || !tapRaw || tapBuffer || tapDecoding) return;
+      tapDecoding = true;
+      audioCtx.decodeAudioData(tapRaw.slice(0))
+        .then(buf => { tapBuffer = buf; })
+        .catch(() => {});
+    }
     function ensureAudio() {
       if (!soundOn) return;
       if (!audioCtx) {
         const AC = window.AudioContext || window.webkitAudioContext;
         if (!AC) return;
         audioCtx = new AC();
-        const lp = audioCtx.createBiquadFilter();
-        lp.type = 'lowpass';
-        lp.frequency.value = 6400;
-        masterGain = audioCtx.createGain();
-        masterGain.gain.value = 0.26; // Intimate, subtle table foley
-        lp.connect(masterGain);
-        masterGain.connect(audioCtx.destination);
-        masterGain._in = lp;
       }
       if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
-      if (!loadingSfx) {
-        loadingSfx = true;
-        for (const [key, url] of Object.entries(SFX_FILES)) {
-          fetch(url)
-            .then(r => r.ok ? r.arrayBuffer() : null)
-            .then(ab => ab ? audioCtx.decodeAudioData(ab) : null)
-            .then(buf => { if (buf) buffers[key] = buf; })
-            .catch(() => {});
-        }
-      }
+      if (tapRaw) decodeTap();
+      else prefetchTap();
     }
+    hero.addEventListener('pointerenter', prefetchTap, { once: true });
 
-    function playSfx(key, gain = 0.14, rate = 1.0, cooldownMs = 55) {
-      if (!soundOn || !audioCtx || !buffers[key]) return;
+    function playTap(gain = 0.14, rate = 1.0, cooldownMs = 70) {
+      if (!soundOn || !audioCtx || !tapBuffer || audioCtx.state !== 'running') return;
       const now = performance.now();
-      if (cooldownMs && now - (lastPlayed[key] || 0) < cooldownMs) return;
-      lastPlayed[key] = now;
+      if (cooldownMs && now - lastTapAt < cooldownMs) return;
+      lastTapAt = now;
       try {
         const src = audioCtx.createBufferSource();
-        src.buffer = buffers[key];
-        src.playbackRate.value = clamp(rate + (Math.random() - 0.5) * 0.08, 0.72, 1.38);
-        const g = audioCtx.createGain();
-        g.gain.value = clamp(gain, 0.01, 0.45);
-        src.connect(g);
-        g.connect(masterGain._in);
-        src.start();
-      } catch {}
-    }
+        src.buffer = tapBuffer;
+        const playRate = clamp(rate + (Math.random() - 0.5) * 0.06, 0.78, 1.32);
+        src.playbackRate.value = playRate;
 
-    function playMaterialImpact(mat, speed, isWall = false) {
-      const norm = clamp(speed / (isWall ? 1150 : 900), 0.04, 1);
-      const vol = (isWall ? 0.17 : 0.28) * Math.pow(norm, 0.85);
-      if (mat === 'coin') {
-        const k = ['tink1', 'tink2', 'tink3'][(Math.random() * 3) | 0];
-        playSfx(k, vol * 0.9, 1.08 + norm * 0.12, 65);
-      } else if (mat === 'wood') {
-        playSfx(norm > 0.55 ? 'wheavy' : 'wood', vol, 0.92 + norm * 0.12, 75);
-      } else {
-        playSfx(norm > 0.62 ? 'mheavy' : 'mlight', vol * 0.95, 0.94 + norm * 0.1, 70);
-      }
+        const dur = tapBuffer.duration / playRate;
+        const tStart = audioCtx.currentTime + 0.008;
+        const tEnd = tStart + Math.max(0.05, dur - 0.01);
+        const vol = clamp(gain, 0.01, 0.30);
+
+        // Smooth fade-in and fade-out envelope prevents all click/pop artifacts
+        const g = audioCtx.createGain();
+        g.gain.setValueAtTime(0.0001, tStart);
+        g.gain.linearRampToValueAtTime(vol, tStart + 0.006);
+        g.gain.setValueAtTime(vol, Math.max(tStart + 0.012, tEnd - 0.035));
+        g.gain.exponentialRampToValueAtTime(0.0001, tEnd);
+
+        src.connect(g);
+        g.connect(audioCtx.destination);
+        src.start(tStart);
+        src.stop(tEnd + 0.01);
+      } catch {}
     }
 
     soundBtn.addEventListener('click', () => {
@@ -912,7 +900,7 @@
       syncSoundUI();
       if (soundOn) {
         ensureAudio();
-        setTimeout(() => playSfx('click', 0.11, 1.04, 0), 30);
+        setTimeout(() => playTap(0.09, 1.15, 0), 40);
       }
     });
 
@@ -1026,7 +1014,10 @@
           if (bounce && p.vy > 0) { hitSpeed = Math.max(hitSpeed, p.vy); p.vy = -p.vy * 0.5; p.omega += p.vx * 0.002; }
         }
       }
-      if (hitSpeed > 80) playMaterialImpact(p.mat, hitSpeed, true);
+      if (hitSpeed > 85) {
+        const norm = clamp(hitSpeed / 1000, 0.1, 1);
+        playTap(0.05 + norm * 0.17, 0.90 + norm * 0.12, 75);
+      }
     }
 
     function clearPinged() {
@@ -1064,13 +1055,6 @@
         p.vx = 0; p.vy = 0;
       }
       p.samples.length = 0;
-
-      // Subtle tactile set-down tap when gently placed
-      const relSpeed = Math.hypot(p.vx, p.vy);
-      if (relSpeed < 220) {
-        const setKey = p.mat === 'wood' ? 'wood' : 'mlight';
-        playSfx(setKey, 0.08, p.mat === 'coin' ? 1.12 : 0.96, 40);
-      }
 
       p.anchorPtrX = ptr.x;
       p.anchorPtrY = ptr.y;
@@ -1110,8 +1094,7 @@
         p.el.style.zIndex = String(++topZ);
         try { p.inner.setPointerCapture(e.pointerId); } catch {}
         hint.classList.add('off');
-        const liftPitch = p.mat === 'coin' ? 1.16 : p.mat === 'wood' ? 0.88 : 1.0;
-        playSfx('pickup', 0.09, liftPitch, 30);
+        playTap(0.09, 1.16, 40);
         start();
       });
 
@@ -1163,7 +1146,6 @@
         const interval = 520 - prox * 385; // 520ms far -> 135ms right over treasure
         if (now - lastBeepAt >= interval) {
           lastBeepAt = now;
-          playSfx('beep', 0.055 + prox * 0.11, 0.90 + prox * 0.32, 0);
           radarPulses.push({ x: coilX, y: coilY, t: now, maxR: 46 + prox * 38, strong: prox > 0.55 });
           if (radarPulses.length > 8) radarPulses.shift();
         }
@@ -1317,7 +1299,7 @@
               b.oy += ny * overlap * 0.7;
               b.vx += nx * overlap * 8;
               b.vy += ny * overlap * 8;
-              if (overlap > 3) playMaterialImpact(b.mat, overlap * 18, false);
+              if (overlap > 3.5) playTap(clamp(overlap * 0.014, 0.05, 0.18), 0.96, 85);
               clampToTable(b, true);
               anyDynamic = true;
             } else if (b.dragging && !a.dragging) {
@@ -1325,7 +1307,7 @@
               a.oy -= ny * overlap * 0.7;
               a.vx -= nx * overlap * 8;
               a.vy -= ny * overlap * 8;
-              if (overlap > 3) playMaterialImpact(a.mat, overlap * 18, false);
+              if (overlap > 3.5) playTap(clamp(overlap * 0.014, 0.05, 0.18), 0.96, 85);
               clampToTable(a, true);
               anyDynamic = true;
             } else if (!a.dragging && !b.dragging) {
@@ -1341,9 +1323,9 @@
                 b.vx += imp * nx; b.vy += imp * ny;
                 a.omega -= (nx * rvy - ny * rvx) * 0.002;
                 b.omega += (nx * rvy - ny * rvx) * 0.002;
-                if (imp > 55) {
-                  const mat = (a.mat === 'coin' || b.mat === 'coin') ? 'coin' : (a.mat === 'wood' && b.mat === 'wood') ? 'wood' : 'metal';
-                  playMaterialImpact(mat, imp, false);
+                if (imp > 65) {
+                  const norm = clamp(imp / 850, 0.12, 1);
+                  playTap(0.06 + norm * 0.19, 0.90 + norm * 0.12, 75);
                 }
               }
               clampToTable(a, true);
@@ -1427,33 +1409,26 @@
       lbIndex = -1;
       lb.classList.remove('open');
       lb.setAttribute('aria-hidden', 'true');
-      playSfx('click', 0.08, 0.9, 0);
     }
 
     shots.forEach((fig, i) => {
-      fig.addEventListener('click', () => {
-        ensureAudio();
-        showShot(i);
-        setTimeout(() => playSfx('click', 0.09, 1.06, 0), 20);
-      });
+      fig.addEventListener('click', () => showShot(i));
     });
     document.getElementById('lb-prev').addEventListener('click', e => {
       e.stopPropagation();
       showShot(lbIndex - 1);
-      playSfx('click', 0.08, 0.96, 0);
     });
     document.getElementById('lb-next').addEventListener('click', e => {
       e.stopPropagation();
       showShot(lbIndex + 1);
-      playSfx('click', 0.08, 1.04, 0);
     });
     document.getElementById('lb-close').addEventListener('click', closeLightbox);
     lb.addEventListener('click', e => { if (e.target === lb) closeLightbox(); });
     addEventListener('keydown', e => {
       if (lbIndex < 0) return;
       if (e.key === 'Escape') closeLightbox();
-      else if (e.key === 'ArrowLeft') { showShot(lbIndex - 1); playSfx('click', 0.08, 0.96, 0); }
-      else if (e.key === 'ArrowRight') { showShot(lbIndex + 1); playSfx('click', 0.08, 1.04, 0); }
+      else if (e.key === 'ArrowLeft') showShot(lbIndex - 1);
+      else if (e.key === 'ArrowRight') showShot(lbIndex + 1);
     });
 
     measureLayout();
