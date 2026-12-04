@@ -127,7 +127,7 @@
       align-items: center;
       justify-content: center;
       color: var(--ink);
-      overflow: hidden;
+      overflow: clip;
       -webkit-user-select: none;
       user-select: none;
     }
@@ -184,8 +184,9 @@
       stroke-linejoin: round;
     }
 
-    /* Subtle radar FX canvas for the working metal detector easter egg */
+    /* Subtle radar FX canvas for the working metal detector easter egg (shown only while pulsing) */
     #fx {
+      display: none;
       position: absolute;
       inset: 0;
       width: 100%;
@@ -498,29 +499,28 @@
       border-radius: 9px;
     }
 
-    /* Full-screen museum screenshot lightbox */
+    /* Full-screen museum screenshot lightbox (display:none when closed so backdrop-filter never runs idle) */
     .lightbox {
       position: fixed;
       inset: 0;
       z-index: 30;
-      display: flex;
+      display: none;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       gap: 14px;
       padding: clamp(18px, 4vw, 44px);
-      background: rgba(8, 34, 62, .88);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
-      opacity: 0;
-      visibility: hidden;
-      pointer-events: none;
-      transition: opacity .24s ease, visibility .24s ease;
+      background: rgba(8, 34, 62, .90);
+      pointer-events: auto;
     }
     .lightbox.open {
-      opacity: 1;
-      visibility: visible;
-      pointer-events: auto;
+      display: flex;
+    }
+    @media (hover: hover) and (pointer: fine) {
+      .lightbox.open {
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+      }
     }
     .lb-frame {
       position: relative;
@@ -596,22 +596,12 @@
     }
     .back-top:hover { color: var(--heading); }
 
-    @keyframes mobile-fade-out {
-      from { opacity: 1; }
-      to   { opacity: 0; }
-    }
-    @keyframes mobile-masthead-out {
-      from { opacity: 1; transform: translate3d(0, 0, 0); }
-      to   { opacity: 0; transform: translate3d(0, -22px, 0); }
-    }
-
     @media (max-width: 760px), (hover: none), (pointer: coarse) {
-      /* Replace fixed borders with normal document borders so mobile search-bar show/hide NEVER jumps the frame */
+      /* Lean, zero-fixed-border mobile mode for locked 60/120fps native scrolling */
       html { background: var(--paper); }
       body {
         position: relative;
-        background: var(--grain) repeat, var(--paper);
-        background-size: 128px 128px, auto;
+        background: var(--paper);
         border: var(--frame) solid var(--rim);
         min-height: 100svh;
       }
@@ -626,38 +616,20 @@
       }
       .hero { height: calc(100svh - var(--frame)); }
       .paper {
-        background:
-          radial-gradient(ellipse 68% 50% at 82% 8%, rgba(255, 224, 146, .24), rgba(255, 224, 146, 0) 68%),
-          linear-gradient(180deg, rgba(254, 249, 236, .6) 0%, rgba(253, 246, 230, 0) 72%);
+        background: radial-gradient(ellipse 70% 50% at 82% 8%, rgba(255, 224, 146, .22), rgba(255, 224, 146, 0) 68%);
       }
       .paper::after { display: none; }
+      .chart, .masthead { will-change: auto; }
       .table { inset: 0; }
       .sound-toggle {
         position: absolute;
         top: 12px;
         right: 12px;
       }
-      .prop { will-change: opacity; }
-      .prop.dragging { will-change: transform, opacity; }
-    }
-
-    @media (hover: none), (pointer: coarse) {
-      @supports (view-timeline-name: --hero) and (animation-timeline: --hero) and (animation-range: exit 0% exit 100%) {
-        .hero {
-          view-timeline-name: --hero;
-          view-timeline-axis: block;
-        }
-        .prop {
-          animation: mobile-fade-out linear both;
-          animation-timeline: --hero;
-          animation-range: exit 4% exit 68%;
-        }
-        .masthead {
-          animation: mobile-masthead-out linear both;
-          animation-timeline: --hero;
-          animation-range: exit 0% exit 44%;
-        }
+      .shot {
+        box-shadow: 0 6px 16px -8px rgba(10, 79, 140, .20);
       }
+      .shot img { transition: none; }
     }
 
     @media (max-width: 760px) {
@@ -808,14 +780,14 @@
       <article class="game">
         <div class="gallery">
           <figure class="shot" data-shot="0" data-caption="Island shore">
-            <img src="assets/shore-sweeper.jpg" alt="A sunny tropical island in Shore Sweeper: tall grass, palm trees, a white sand beach, and a red and gold metal detector held in the player's hand." width="1600" height="653">
+            <img src="assets/shore-sweeper.jpg" alt="A sunny tropical island in Shore Sweeper: tall grass, palm trees, a white sand beach, and a red and gold metal detector held in the player's hand." width="1600" height="653" loading="lazy" decoding="async">
           </figure>
           <div class="gallery-row">
             <figure class="shot" data-shot="1" data-caption="Digging by hand">
-              <img src="assets/shore-sweeper-digging.jpg" alt="Digging up an antique brass pocket watch from a crater in sunlit beach sand with a blue toy trowel and yellow metal detector nearby." width="1280" height="800">
+              <img src="assets/shore-sweeper-digging.jpg" alt="Digging up an antique brass pocket watch from a crater in sunlit beach sand with a blue toy trowel and yellow metal detector nearby." width="1280" height="800" loading="lazy" decoding="async">
             </figure>
             <figure class="shot" data-shot="2" data-caption="Kelp forest">
-              <img src="assets/shore-sweeper-underwater.jpg" alt="Sweeping an underwater kelp forest and coral reef in Shore Sweeper with a yellow waterproof metal detector." width="1280" height="800">
+              <img src="assets/shore-sweeper-underwater.jpg" alt="Sweeping an underwater kelp forest and coral reef in Shore Sweeper with a yellow waterproof metal detector." width="1280" height="800" loading="lazy" decoding="async">
             </figure>
           </div>
         </div>
@@ -866,12 +838,7 @@
     const soundBtn = document.getElementById('sound-toggle');
     const soundLabel = document.getElementById('sound-label');
     const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const isTouch = matchMedia('(hover: none), (pointer: coarse)').matches;
-    const cssScrollFade = isTouch && !reduceMotion
-      && typeof CSS !== 'undefined' && CSS.supports
-      && CSS.supports('view-timeline-name', '--hero')
-      && CSS.supports('animation-timeline', '--hero')
-      && CSS.supports('animation-range', 'exit 0% exit 100%');
+    const isTouch = matchMedia('(hover: none), (pointer: coarse), (max-width: 760px)').matches;
     const ambientMotion = !reduceMotion && !isTouch;
     const TAU = Math.PI * 2;
     const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -1043,7 +1010,7 @@
 
     const ptr = { tx: 0, ty: 0, x: 0, y: 0 };
     let tableW = 0, tableH = 0, heroH = 0, fxDpr = 1, lastWinW = innerWidth;
-    let scrollP = 0, lastAppliedScrollP = -1, lastMobFade = '', lastMobMast = '', raf = 0, visible = true;
+    let scrollP = 0, lastAppliedScrollP = -1, raf = 0, visible = true;
     let t0 = performance.now(), lastNow = t0, topZ = 10;
 
     function measureLayout() {
@@ -1178,7 +1145,7 @@
         p.samples = [{ x: e.clientX, y: e.clientY, t: performance.now() }];
         p.pointerId = e.pointerId;
         p.el.classList.add('dragging');
-        p.el.style.zIndex = String(++topZ);
+        if (Number(p.el.style.zIndex || 0) < topZ) p.el.style.zIndex = String(++topZ);
         try { p.inner.setPointerCapture(e.pointerId); } catch {}
         hint.classList.add('off');
         playTap(0.09, 1.16, 40);
@@ -1205,12 +1172,13 @@
 
     addEventListener('blur', releaseAll);
 
-    hero.addEventListener('pointermove', e => {
-      if (reduceMotion) return;
-      ptr.tx = (e.clientX / innerWidth - 0.5) * 2;
-      ptr.ty = (e.clientY / innerHeight - 0.5) * 2;
-    });
-    hero.addEventListener('pointerleave', () => { ptr.tx = 0; ptr.ty = 0; });
+    if (!isTouch && !reduceMotion) {
+      hero.addEventListener('pointermove', e => {
+        ptr.tx = (e.clientX / innerWidth - 0.5) * 2;
+        ptr.ty = (e.clientY / innerHeight - 0.5) * 2;
+      });
+      hero.addEventListener('pointerleave', () => { ptr.tx = 0; ptr.ty = 0; });
+    }
 
     function updateDetectorSweep(now) {
       if (!detectorProp || !detectorProp.active || !detectorProp.dragging) {
@@ -1255,6 +1223,7 @@
     function drawRadarFX(now) {
       if (!tableW || !tableH) return false;
       if (radarPulses.length === 0 && !fxDirty) return false;
+      if (!fxDirty) fxCanvas.style.display = 'block';
       fxCtx.setTransform(fxDpr, 0, 0, fxDpr, 0, 0);
       fxCtx.clearRect(0, 0, tableW, tableH);
       let active = false;
@@ -1274,6 +1243,7 @@
       fxCtx.globalAlpha = 1;
       while (radarPulses.length && (now - radarPulses[0].t) > 850) radarPulses.shift();
       fxDirty = active;
+      if (!active) fxCanvas.style.display = 'none';
       return active;
     }
 
@@ -1316,9 +1286,11 @@
           p.ox += (p.targetOx - p.ox) * dragFollow;
           p.oy += (p.targetOy - p.oy) * dragFollow;
           clampToTable(p, false);
-          const handVx = (p.ox - prevOx) / dt;
-          const targetTilt = clamp(handVx * 0.012, -12, 12);
-          p.dragTilt += (targetTilt - p.dragTilt) * (1 - Math.exp(-16 * dt));
+          if (!isTouch) {
+            const handVx = (p.ox - prevOx) / dt;
+            const targetTilt = clamp(handVx * 0.012, -12, 12);
+            p.dragTilt += (targetTilt - p.dragTilt) * (1 - Math.exp(-16 * dt));
+          }
         } else if (p.returning) {
           const retLerp = 1 - Math.exp(-8.5 * dt);
           p.ox *= (1 - retLerp);
@@ -1467,26 +1439,10 @@
     };
 
     function onScroll() {
-      if (cssScrollFade) return;
+      if (isTouch) return;
       const denom = (heroH || innerHeight) * 0.76;
       scrollP = clamp(scrollY / denom, 0, 1);
       visible = scrollP < 0.999;
-      if (isTouch) {
-        // Direct per-prop opacity only (zero offscreen FBO, zero transform/SVG work, zero physics wake)
-        const fade = (1 - smoothstep(0.06, 0.85, scrollP)).toFixed(3);
-        if (fade !== lastMobFade) {
-          lastMobFade = fade;
-          for (const p of props) {
-            if (p.active) p.el.style.opacity = fade;
-          }
-        }
-        const mast = clamp(1 - scrollP * 1.85, 0, 1).toFixed(3);
-        if (mast !== lastMobMast) {
-          lastMobMast = mast;
-          masthead.style.opacity = mast;
-        }
-        return;
-      }
       start();
     }
 
@@ -1506,7 +1462,7 @@
       document.getElementById('text').scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth' });
     });
 
-    if (!cssScrollFade) addEventListener('scroll', onScroll, { passive: true });
+    if (!isTouch) addEventListener('scroll', onScroll, { passive: true });
     addEventListener('resize', () => {
       // Ignore mobile browser URL-bar height-only resize jitter during scroll
       if (isTouch && Math.abs(innerWidth - lastWinW) < 12) return;
