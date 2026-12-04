@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="only light">
+  <meta name="theme-color" content="#fdf6e6">
   <title>VDV</title>
   <meta name="description" content="VDV is a small game studio. We make games that feel good in your hands. Our first is Shore Sweeper.">
   <link rel="canonical" href="https://vdvgamestudio.com/">
@@ -595,15 +596,72 @@
     }
     .back-top:hover { color: var(--heading); }
 
+    @keyframes mobile-fade-out {
+      from { opacity: 1; }
+      to   { opacity: 0; }
+    }
+    @keyframes mobile-masthead-out {
+      from { opacity: 1; transform: translate3d(0, 0, 0); }
+      to   { opacity: 0; transform: translate3d(0, -22px, 0); }
+    }
+
+    @media (max-width: 760px), (hover: none), (pointer: coarse) {
+      /* Replace fixed borders with normal document borders so mobile search-bar show/hide NEVER jumps the frame */
+      html { background: var(--paper); }
+      body {
+        position: relative;
+        background: var(--grain) repeat, var(--paper);
+        background-size: 128px 128px, auto;
+        border: var(--frame) solid var(--rim);
+        min-height: 100svh;
+      }
+      .edge { display: none; }
+      .frame {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: auto;
+        height: calc(100svh - var(--frame));
+      }
+      .hero { height: calc(100svh - var(--frame)); }
+      .paper {
+        background:
+          radial-gradient(ellipse 68% 50% at 82% 8%, rgba(255, 224, 146, .24), rgba(255, 224, 146, 0) 68%),
+          linear-gradient(180deg, rgba(254, 249, 236, .6) 0%, rgba(253, 246, 230, 0) 72%);
+      }
+      .paper::after { display: none; }
+      .table { inset: 0; }
+      .sound-toggle {
+        position: absolute;
+        top: 12px;
+        right: 12px;
+      }
+      .prop { will-change: opacity; }
+      .prop.dragging { will-change: transform, opacity; }
+    }
+
+    @media (hover: none), (pointer: coarse) {
+      @supports (view-timeline-name: --hero) and (animation-timeline: --hero) and (animation-range: exit 0% exit 100%) {
+        .hero {
+          view-timeline-name: --hero;
+          view-timeline-axis: block;
+        }
+        .prop {
+          animation: mobile-fade-out linear both;
+          animation-timeline: --hero;
+          animation-range: exit 4% exit 68%;
+        }
+        .masthead {
+          animation: mobile-masthead-out linear both;
+          animation-timeline: --hero;
+          animation-range: exit 0% exit 44%;
+        }
+      }
+    }
+
     @media (max-width: 760px) {
       :root { --frame: 6px; --body-size: 18px; }
-      /* Prevent mobile browser URL-bar retraction from jumping a fixed bottom border */
-      html { background: var(--paper); }
-      body { background: var(--paper); border-bottom: var(--frame) solid var(--rim); }
-      .frame { top: var(--frame); left: var(--frame); right: var(--frame); bottom: auto; height: 120lvh; }
-      .edge.b { display: none; }
-      .edge.l, .edge.r { bottom: auto; height: 120lvh; }
-      .sound-toggle { top: calc(var(--frame) + 10px); right: calc(var(--frame) + 12px); }
 
       .prop.p-compass  { --x: 20%; --y: 16%; --w: 32vw; --r: -8deg; }
       .prop.p-doubloon { --x: 52%; --y: 11%; --w: 20vw; --r: 10deg; }
@@ -809,6 +867,11 @@
     const soundLabel = document.getElementById('sound-label');
     const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const isTouch = matchMedia('(hover: none), (pointer: coarse)').matches;
+    const cssScrollFade = isTouch && !reduceMotion
+      && typeof CSS !== 'undefined' && CSS.supports
+      && CSS.supports('view-timeline-name', '--hero')
+      && CSS.supports('animation-timeline', '--hero')
+      && CSS.supports('animation-range', 'exit 0% exit 100%');
     const ambientMotion = !reduceMotion && !isTouch;
     const TAU = Math.PI * 2;
     const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -979,14 +1042,15 @@
     let lastBeepAt = 0, pingedProp = null, fxDirty = false;
 
     const ptr = { tx: 0, ty: 0, x: 0, y: 0 };
-    let tableW = 0, tableH = 0, fxDpr = 1, lastWinW = innerWidth;
-    let scrollP = 0, lastAppliedScrollP = -1, raf = 0, visible = true;
+    let tableW = 0, tableH = 0, heroH = 0, fxDpr = 1, lastWinW = innerWidth;
+    let scrollP = 0, lastAppliedScrollP = -1, lastMobFade = '', lastMobMast = '', raf = 0, visible = true;
     let t0 = performance.now(), lastNow = t0, topZ = 10;
 
     function measureLayout() {
       const tb = table.getBoundingClientRect();
       tableW = tb.width;
       tableH = tb.height;
+      heroH = hero.offsetHeight || innerHeight;
       fxDpr = isTouch ? 1 : Math.min(2, window.devicePixelRatio || 1);
       if (tableW && tableH) {
         fxCanvas.width = Math.round(tableW * fxDpr);
@@ -1225,8 +1289,8 @@
         ptr.y += (ptr.ty - ptr.y) * ptrLerp;
       }
 
-      const part = smoothstep(0.02, 0.9, scrollP);
-      const scrollChanged = Math.abs(scrollP - lastAppliedScrollP) > 0.0005;
+      const part = isTouch ? 0 : smoothstep(0.02, 0.9, scrollP);
+      const scrollChanged = !isTouch && Math.abs(scrollP - lastAppliedScrollP) > 0.0005;
       if (scrollChanged) {
         lastAppliedScrollP = scrollP;
         const fade = 1 - smoothstep(0.08, 0.92, scrollP);
@@ -1403,8 +1467,26 @@
     };
 
     function onScroll() {
-      scrollP = clamp(scrollY / (innerHeight * 0.76), 0, 1);
+      if (cssScrollFade) return;
+      const denom = (heroH || innerHeight) * 0.76;
+      scrollP = clamp(scrollY / denom, 0, 1);
       visible = scrollP < 0.999;
+      if (isTouch) {
+        // Direct per-prop opacity only (zero offscreen FBO, zero transform/SVG work, zero physics wake)
+        const fade = (1 - smoothstep(0.06, 0.85, scrollP)).toFixed(3);
+        if (fade !== lastMobFade) {
+          lastMobFade = fade;
+          for (const p of props) {
+            if (p.active) p.el.style.opacity = fade;
+          }
+        }
+        const mast = clamp(1 - scrollP * 1.85, 0, 1).toFixed(3);
+        if (mast !== lastMobMast) {
+          lastMobMast = mast;
+          masthead.style.opacity = mast;
+        }
+        return;
+      }
       start();
     }
 
@@ -1424,7 +1506,7 @@
       document.getElementById('text').scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth' });
     });
 
-    addEventListener('scroll', onScroll, { passive: true });
+    if (!cssScrollFade) addEventListener('scroll', onScroll, { passive: true });
     addEventListener('resize', () => {
       // Ignore mobile browser URL-bar height-only resize jitter during scroll
       if (isTouch && Math.abs(innerWidth - lastWinW) < 12) return;
