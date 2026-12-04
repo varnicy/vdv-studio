@@ -823,7 +823,7 @@
       return t * t * (3 - 2 * t);
     };
 
-    /* ---------- Single warm wood foley sound (pop-free envelope, zero autoplay) ---------- */
+    /* ---------- Warm wood foley + Shore Sweeper pentatonic kalimba detector (pop-free) ---------- */
     let soundOn = true;
     try { soundOn = localStorage.getItem('vdv-sound') !== 'off'; } catch {}
     function syncSoundUI() {
@@ -832,24 +832,33 @@
     }
     syncSoundUI();
 
-    let audioCtx = null, tapBuffer = null, tapRaw = null, tapFetching = false, tapDecoding = false, lastTapAt = 0;
-    function prefetchTap() {
-      if (!soundOn || tapFetching || tapRaw || tapBuffer) return;
-      tapFetching = true;
-      fetch('assets/sfx/tap.mp3')
-        .then(r => r.ok ? r.arrayBuffer() : null)
-        .then(ab => {
-          tapRaw = ab;
-          if (audioCtx && tapRaw && !tapBuffer && !tapDecoding) decodeTap();
-        })
+    const PENTATONIC = [0, 2, 4, 7, 9, 12]; // Shore Sweeper DetectorSounds.cs pentatonic + octave
+    const SFX_URL = { tap: 'assets/sfx/tap.mp3', kalimba: 'assets/sfx/kalimba.mp3' };
+    const sfxRaw = Object.create(null);
+    const sfxBuf = Object.create(null);
+    const sfxDecoding = Object.create(null);
+    let audioCtx = null, sfxPrefetched = false, lastTapAt = 0;
+
+    function decodeOne(key) {
+      if (!audioCtx || !sfxRaw[key] || sfxBuf[key] || sfxDecoding[key]) return;
+      sfxDecoding[key] = true;
+      audioCtx.decodeAudioData(sfxRaw[key].slice(0))
+        .then(buf => { sfxBuf[key] = buf; })
         .catch(() => {});
     }
-    function decodeTap() {
-      if (!audioCtx || !tapRaw || tapBuffer || tapDecoding) return;
-      tapDecoding = true;
-      audioCtx.decodeAudioData(tapRaw.slice(0))
-        .then(buf => { tapBuffer = buf; })
-        .catch(() => {});
+    function prefetchAudio() {
+      if (!soundOn || sfxPrefetched) return;
+      sfxPrefetched = true;
+      for (const [key, url] of Object.entries(SFX_URL)) {
+        fetch(url)
+          .then(r => r.ok ? r.arrayBuffer() : null)
+          .then(ab => {
+            if (!ab) return;
+            sfxRaw[key] = ab;
+            if (audioCtx) decodeOne(key);
+          })
+          .catch(() => {});
+      }
     }
     function ensureAudio() {
       if (!soundOn) return;
@@ -859,32 +868,30 @@
         audioCtx = new AC();
       }
       if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
-      if (tapRaw) decodeTap();
-      else prefetchTap();
+      prefetchAudio();
+      for (const key of Object.keys(SFX_URL)) decodeOne(key);
     }
-    hero.addEventListener('pointerenter', prefetchTap, { once: true });
+    hero.addEventListener('pointerenter', prefetchAudio, { once: true });
 
-    function playTap(gain = 0.14, rate = 1.0, cooldownMs = 70) {
-      if (!soundOn || !audioCtx || !tapBuffer || audioCtx.state !== 'running') return;
-      const now = performance.now();
-      if (cooldownMs && now - lastTapAt < cooldownMs) return;
-      lastTapAt = now;
+    function playBuffer(key, gain = 0.14, rate = 1.0, jitter = 0.05) {
+      if (!soundOn || !audioCtx || !sfxBuf[key] || audioCtx.state !== 'running') return;
       try {
+        const buf = sfxBuf[key];
         const src = audioCtx.createBufferSource();
-        src.buffer = tapBuffer;
-        const playRate = clamp(rate + (Math.random() - 0.5) * 0.06, 0.78, 1.32);
+        src.buffer = buf;
+        const playRate = clamp(rate + (jitter ? (Math.random() - 0.5) * jitter : 0), 0.72, 2.6);
         src.playbackRate.value = playRate;
 
-        const dur = tapBuffer.duration / playRate;
+        const dur = buf.duration / playRate;
         const tStart = audioCtx.currentTime + 0.008;
-        const tEnd = tStart + Math.max(0.05, dur - 0.01);
+        const tEnd = tStart + Math.max(0.04, dur - 0.006);
         const vol = clamp(gain, 0.01, 0.30);
 
         // Smooth fade-in and fade-out envelope prevents all click/pop artifacts
         const g = audioCtx.createGain();
         g.gain.setValueAtTime(0.0001, tStart);
-        g.gain.linearRampToValueAtTime(vol, tStart + 0.006);
-        g.gain.setValueAtTime(vol, Math.max(tStart + 0.012, tEnd - 0.035));
+        g.gain.linearRampToValueAtTime(vol, tStart + 0.005);
+        g.gain.setValueAtTime(vol, Math.max(tStart + 0.01, tEnd - 0.03));
         g.gain.exponentialRampToValueAtTime(0.0001, tEnd);
 
         src.connect(g);
@@ -892,6 +899,24 @@
         src.start(tStart);
         src.stop(tEnd + 0.01);
       } catch {}
+    }
+
+    function playTap(gain = 0.14, rate = 1.0, cooldownMs = 70) {
+      const now = performance.now();
+      if (cooldownMs && now - lastTapAt < cooldownMs) return;
+      lastTapAt = now;
+      playBuffer('tap', gain, rate, 0.06);
+    }
+
+    function playPentatonicBeep(prox) {
+      const idx = clamp(Math.floor(prox * PENTATONIC.length), 0, PENTATONIC.length - 1);
+      const pitch = Math.pow(2, PENTATONIC[idx] / 12);
+      const vol = 0.06 + prox * 0.14;
+      playBuffer('kalimba', vol, pitch, 0);
+      // Subtle fifth harmonic when directly over a find (matching DetectorSounds.cs two-tone)
+      if (prox >= 0.78) {
+        playBuffer('kalimba', vol * 0.45, pitch * 1.498, 0);
+      }
     }
 
     soundBtn.addEventListener('click', () => {
@@ -1146,6 +1171,7 @@
         const interval = 520 - prox * 385; // 520ms far -> 135ms right over treasure
         if (now - lastBeepAt >= interval) {
           lastBeepAt = now;
+          playPentatonicBeep(prox);
           radarPulses.push({ x: coilX, y: coilY, t: now, maxR: 46 + prox * 38, strong: prox > 0.55 });
           if (radarPulses.length > 8) radarPulses.shift();
         }
