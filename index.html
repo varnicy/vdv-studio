@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="only light">
-  <meta name="theme-color" content="#fdf6e6">
+  <meta name="color-scheme" content="only light" id="meta-scheme">
+  <meta name="theme-color" content="#fdf6e6" id="meta-theme">
   <title>VDV</title>
   <meta name="description" content="VDV is a small game studio. We make games that feel good in your hands. Our first is Shore Sweeper.">
   <link rel="canonical" href="https://vdvgamestudio.com/">
@@ -20,7 +20,7 @@
   <meta name="twitter:title" content="VDV — a small game studio">
   <meta name="twitter:description" content="We make games that feel good in your hands. Our first is Shore Sweeper.">
   <meta name="twitter:image" content="https://vdvgamestudio.com/assets/shore-sweeper.jpg">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230a4f8c'/%3E%3Cpath d='M16 4l2.9 9.1L28 16l-9.1 2.9L16 28l-2.9-9.1L4 16l9.1-2.9z' fill='%23ffc93c'/%3E%3C/svg%3E">
+  <link id="favicon" rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230a4f8c'/%3E%3Cpath d='M16 4l2.9 9.1L28 16l-9.1 2.9L16 28l-2.9-9.1L4 16l9.1-2.9z' fill='%23ffc93c'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,400&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;1,8..60,400&display=swap" rel="stylesheet">
@@ -48,6 +48,25 @@
       --arrow: max(17px, calc(21 * var(--u)));
 
       --grain: url("assets/grain.png");
+      --chart-stroke: #0d6684;
+      --chart-opacity: 0.09;
+    }
+
+    /* Nocturnal abyssal palette — same specimen-table grammar, after sunset */
+    html[data-theme="night"] {
+      --rim: #03070b;
+      --paper: #0b131a;
+      --ink: #d6d0c4;
+      --ink-soft: #96a5ae;
+      --heading: #72c2bb;
+      --sea: #3f9196;
+      --shallows: #6be0cc;
+      --poppy: #d6573e;
+      --gold: #c29c4c;
+      --muted: #6e838f;
+      --select: #25464f;
+      --chart-stroke: #72c2bb;
+      --chart-opacity: 0.11;
     }
 
     * { box-sizing: border-box; }
@@ -83,6 +102,13 @@
         radial-gradient(ellipse 75% 44% at 18% 96%, rgba(95, 224, 210, .11), rgba(95, 224, 210, 0) 64%),
         linear-gradient(180deg, #fef9ec 0%, var(--paper) 54%, #faf0d8 100%);
       overflow: hidden;
+      transition: background-color .45s ease;
+    }
+    html[data-theme="night"] .paper {
+      background:
+        radial-gradient(ellipse 64% 48% at 80% 10%, rgba(114, 194, 187, .12), rgba(114, 194, 187, 0) 68%),
+        radial-gradient(ellipse 72% 46% at 18% 94%, rgba(214, 87, 62, .06), rgba(214, 87, 62, 0) 66%),
+        linear-gradient(180deg, #0d1720 0%, var(--paper) 54%, #070d13 100%);
     }
     .paper::after {
       content: "";
@@ -94,6 +120,10 @@
       opacity: .72;
       pointer-events: none;
     }
+    html[data-theme="night"] .paper::after {
+      filter: invert(1);
+      opacity: .42;
+    }
 
     /* Subtle nautical survey / cartographer's hairlines etched into the sand paper */
     .chart {
@@ -104,6 +134,25 @@
       height: 100%;
       pointer-events: none;
       will-change: opacity, transform;
+    }
+    .chart g {
+      stroke: var(--chart-stroke);
+      opacity: var(--chart-opacity);
+      transition: stroke .45s ease, opacity .45s ease;
+    }
+
+    /* Brief dusk veil pulse when flipping Day <-> Night */
+    .twilight-veil {
+      position: fixed;
+      inset: 0;
+      z-index: 25;
+      background: #020508;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .24s ease;
+    }
+    .twilight-veil.flash {
+      opacity: .56;
     }
 
     .edge {
@@ -195,11 +244,11 @@
       pointer-events: none;
     }
 
-    /* Quiet corner audio toggle */
-    .sound-toggle {
+    /* Quiet corner toggles (mode pill stays hidden until night mode is discovered at the bottom) */
+    .sound-toggle,
+    .mode-toggle {
       position: fixed;
       top: calc(var(--frame) + 14px);
-      right: calc(var(--frame) + 18px);
       z-index: 8;
       display: inline-flex;
       align-items: center;
@@ -213,13 +262,32 @@
       letter-spacing: .07em;
       color: rgba(18, 50, 74, .65);
       cursor: pointer;
-      transition: color .2s ease, border-color .2s ease;
+      transition: color .2s ease, border-color .2s ease, background-color .35s ease, opacity .35s ease;
     }
-    .sound-toggle:hover {
+    .sound-toggle { right: calc(var(--frame) + 18px); }
+    .mode-toggle {
+      left: calc(var(--frame) + 18px);
+      display: none;
+    }
+    .mode-toggle.discovered { display: inline-flex; }
+    .sound-toggle:hover,
+    .mode-toggle:hover {
       color: var(--heading);
       border-color: rgba(13, 102, 132, .34);
     }
-    .sound-toggle svg {
+    html[data-theme="night"] .sound-toggle,
+    html[data-theme="night"] .mode-toggle {
+      background: rgba(11, 19, 26, .88);
+      border-color: rgba(114, 194, 187, .22);
+      color: rgba(214, 208, 196, .72);
+    }
+    html[data-theme="night"] .sound-toggle:hover,
+    html[data-theme="night"] .mode-toggle:hover {
+      color: var(--heading);
+      border-color: rgba(114, 194, 187, .46);
+    }
+    .sound-toggle svg,
+    .mode-toggle svg {
       width: 13px;
       height: 13px;
       fill: none;
@@ -230,6 +298,12 @@
     }
     .sound-toggle[aria-pressed="false"] .sound-wave { opacity: 0; }
     .sound-toggle[aria-pressed="true"] .sound-mute { opacity: 0; }
+    .mode-toggle .icon-sun,
+    .dusk-toggle .icon-sun { display: none; }
+    html[data-theme="night"] .mode-toggle .icon-moon,
+    html[data-theme="night"] .dusk-toggle .icon-moon { display: none; }
+    html[data-theme="night"] .mode-toggle .icon-sun,
+    html[data-theme="night"] .dusk-toggle .icon-sun { display: block; }
 
     /* Specimen props layer (silhouette drop shadows are pre-baked into the PNGs for locked 60/120fps) */
     .table {
@@ -292,6 +366,9 @@
       background: radial-gradient(circle, rgba(255, 204, 56, .52) 0%, rgba(255, 204, 56, .16) 52%, rgba(255, 204, 56, 0) 76%);
       pointer-events: none;
     }
+    html[data-theme="night"] .prop.pinged .prop-inner::after {
+      background: radial-gradient(circle, rgba(214, 87, 62, .52) 0%, rgba(107, 224, 204, .18) 52%, rgba(214, 87, 62, 0) 76%);
+    }
 
     /* Tiny museum specimen label revealed on calm hover */
     .prop-label {
@@ -313,6 +390,10 @@
       pointer-events: none;
       transition: opacity .2s ease, transform .2s ease;
     }
+    html[data-theme="night"] .prop-label {
+      background: rgba(11, 19, 26, .92);
+      border-color: rgba(114, 194, 187, .24);
+    }
 
     /* Curated desktop composition around the central VDV clearing */
     .prop.p-detector  { --x: 11%;   --y: 44%; --w: clamp(185px, 21vw, 300px); --r: -4deg; }
@@ -326,6 +407,17 @@
     .prop.p-spyglass  { --x: 37%;   --y: 84%; --w: clamp(134px, 14.2vw, 202px); --r: -6deg; }
     .prop.p-chest     { --x: 18%;   --y: 80%; --w: clamp(128px, 13.4vw, 188px); --r: -5deg; }
 
+    /* Tailored proportions for the wider/taller night-mode "uhh?" specimens */
+    html[data-theme="night"] .prop.p-compass  { --w: clamp(132px, 14.0vw, 198px); --r: -9deg; }
+    html[data-theme="night"] .prop.p-doubloon { --w: clamp(84px,  8.6vw, 122px);  --r: 6deg; }
+    html[data-theme="night"] .prop.p-key      { --w: clamp(92px,  9.4vw, 134px);  --r: 10deg; }
+    html[data-theme="night"] .prop.p-sunmask  { --w: clamp(142px, 15.2vw, 216px); --r: 6deg; }
+    html[data-theme="night"] .prop.p-watch    { --w: clamp(120px, 12.6vw, 178px); --r: -6deg; }
+    html[data-theme="night"] .prop.p-crown    { --w: clamp(142px, 15.0vw, 212px); --r: 4deg; }
+    html[data-theme="night"] .prop.p-ring     { --x: 58%; --y: 82%; --w: clamp(100px, 10.2vw, 146px); --r: -8deg; }
+    html[data-theme="night"] .prop.p-spyglass { --x: 36%; --y: 85%; --w: clamp(195px, 21.5vw, 310px); --r: -4deg; }
+    html[data-theme="night"] .prop.p-chest    { --x: 16%; --y: 81%; --w: clamp(132px, 13.8vw, 194px); --r: -5deg; }
+
     .hint {
       position: absolute;
       bottom: calc(var(--frame) + 14px);
@@ -335,8 +427,9 @@
       letter-spacing: .08em;
       color: rgba(18, 50, 74, .46);
       pointer-events: none;
-      transition: opacity .6s ease;
+      transition: opacity .6s ease, color .35s ease;
     }
+    html[data-theme="night"] .hint { color: rgba(214, 208, 196, .46); }
     .hint.off { opacity: 0; }
 
     /* Editorial reading column */
@@ -399,12 +492,20 @@
       height: 1px;
       background: linear-gradient(90deg, transparent, rgba(47, 184, 214, .45), transparent);
     }
+    html[data-theme="night"] .divider::before,
+    html[data-theme="night"] .divider::after {
+      background: linear-gradient(90deg, transparent, rgba(114, 194, 187, .32), transparent);
+    }
     .divider svg {
       width: 14px;
       height: 14px;
       flex: none;
       fill: var(--gold);
       opacity: .85;
+    }
+    html[data-theme="night"] .divider svg {
+      fill: var(--poppy);
+      opacity: .82;
     }
 
     a {
@@ -437,6 +538,16 @@
       border-color: rgba(13, 102, 132, .20);
       color: #0d5d6d;
     }
+    html[data-theme="night"] .pill {
+      background: rgba(214, 87, 62, .16);
+      border-color: rgba(214, 87, 62, .34);
+      color: #ea9a88;
+    }
+    html[data-theme="night"] .pill.sea {
+      background: rgba(114, 194, 187, .14);
+      border-color: rgba(114, 194, 187, .28);
+      color: #8ad3cc;
+    }
 
     .game { margin-top: 1.45em; }
     .game-head {
@@ -466,6 +577,14 @@
         0 2px 8px -2px rgba(18, 50, 74, .08);
       overflow: hidden;
       cursor: zoom-in;
+      transition: background-color .35s ease, border-color .35s ease, box-shadow .35s ease;
+    }
+    html[data-theme="night"] .shot {
+      background: rgba(16, 27, 36, .92);
+      border-color: rgba(114, 194, 187, .16);
+      box-shadow:
+        0 26px 52px -24px rgba(0, 0, 0, .82),
+        0 2px 10px -2px rgba(0, 0, 0, .50);
     }
     .shot img {
       display: block;
@@ -534,6 +653,13 @@
       transition: transform .28s cubic-bezier(.22, 1, .36, 1);
     }
     .lightbox.open .lb-frame { transform: scale(1); }
+    html[data-theme="night"] .lightbox {
+      background: rgba(2, 6, 11, .94);
+    }
+    html[data-theme="night"] .lb-frame {
+      background: rgba(16, 27, 36, .96);
+      border: 1px solid rgba(114, 194, 187, .22);
+    }
     .lb-frame img {
       display: block;
       max-width: 100%;
@@ -596,6 +722,55 @@
     }
     .back-top:hover { color: var(--heading); }
 
+    /* Quiet secret night-mode switch tucked at the very bottom */
+    .dusk-wrap {
+      margin-top: clamp(32px, 5vw, 52px);
+      display: flex;
+      justify-content: center;
+    }
+    .dusk-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 13px;
+      border: 1px solid rgba(18, 50, 74, .12);
+      border-radius: 999px;
+      background: transparent;
+      font-family: "Courier Prime", monospace;
+      font-size: 11.5px;
+      letter-spacing: .1em;
+      text-transform: lowercase;
+      color: var(--muted);
+      opacity: .56;
+      cursor: pointer;
+      transition: opacity .25s ease, color .25s ease, border-color .25s ease, background-color .25s ease;
+    }
+    .dusk-toggle:hover {
+      opacity: 1;
+      color: var(--ink);
+      border-color: rgba(18, 50, 74, .32);
+      background: rgba(18, 50, 74, .04);
+    }
+    html[data-theme="night"] .dusk-toggle {
+      border-color: rgba(114, 194, 187, .20);
+      opacity: .72;
+    }
+    html[data-theme="night"] .dusk-toggle:hover {
+      opacity: 1;
+      color: var(--heading);
+      border-color: rgba(114, 194, 187, .46);
+      background: rgba(114, 194, 187, .07);
+    }
+    .dusk-toggle svg {
+      width: 12px;
+      height: 12px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.5;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
     @media (max-width: 760px), (hover: none), (pointer: coarse) {
       /* Lean, zero-fixed-border mobile mode for locked 60/120fps native scrolling */
       html { background: var(--paper); }
@@ -618,6 +793,9 @@
       .paper {
         background: radial-gradient(ellipse 70% 50% at 82% 8%, rgba(255, 224, 146, .22), rgba(255, 224, 146, 0) 68%);
       }
+      html[data-theme="night"] .paper {
+        background: radial-gradient(ellipse 70% 50% at 82% 8%, rgba(114, 194, 187, .12), rgba(114, 194, 187, 0) 68%);
+      }
       .paper::after { display: none; }
       .chart, .masthead { will-change: auto; }
       .table { inset: 0; }
@@ -626,8 +804,16 @@
         top: 12px;
         right: 12px;
       }
+      .mode-toggle {
+        position: absolute;
+        top: 12px;
+        left: 12px;
+      }
       .shot {
         box-shadow: 0 6px 16px -8px rgba(10, 79, 140, .20);
+      }
+      html[data-theme="night"] .shot {
+        box-shadow: 0 8px 20px -8px rgba(0, 0, 0, .65);
       }
       .shot img { transition: none; }
     }
@@ -646,6 +832,18 @@
       .prop.p-spyglass,
       .prop.p-key      { display: none; }
 
+      /* Mobile night composition: keep body bag, gun, drug bag, rubber mask, jar of teeth, cement shoe, rusted detector */
+      html[data-theme="night"] .prop.p-compass  { --x: 22%; --y: 18%; --w: 34vw; --r: -9deg; }
+      html[data-theme="night"] .prop.p-spyglass { display: block; --x: 53%; --y: 11%; --w: 44vw; --r: -4deg; }
+      html[data-theme="night"] .prop.p-sunmask  { --x: 82%; --y: 22%; --w: 34vw; --r: 6deg; }
+      html[data-theme="night"] .prop.p-detector { --x: 19%; --y: 75%; --w: 40vw; --r: -5deg; }
+      html[data-theme="night"] .prop.p-ring     { --x: 50%; --y: 84%; --w: 27vw; --r: -8deg; }
+      html[data-theme="night"] .prop.p-crown    { --x: 79%; --y: 74%; --w: 34vw; --r: 5deg; }
+      html[data-theme="night"] .prop.p-watch    { --x: 82%; --y: 89%; --w: 26vw; --r: -6deg; }
+      html[data-theme="night"] .prop.p-doubloon,
+      html[data-theme="night"] .prop.p-chest,
+      html[data-theme="night"] .prop.p-key      { display: none; }
+
       .copy { width: calc(100% - 44px); padding-top: 84px; }
       h1 { font-size: clamp(32px, 8.6vw, 44px); }
       h2 { font-size: 27px; }
@@ -659,7 +857,7 @@
   <div class="frame" aria-hidden="true">
     <div class="paper">
       <svg class="chart" id="chart" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice">
-        <g stroke="#0d6684" fill="none" opacity="0.09">
+        <g fill="none">
           <circle cx="600" cy="400" r="188" stroke-width="1"/>
           <circle cx="600" cy="400" r="295" stroke-width="0.9" stroke-dasharray="3 7"/>
           <circle cx="600" cy="400" r="425" stroke-width="0.8"/>
@@ -671,6 +869,12 @@
       </svg>
     </div>
   </div>
+
+  <button class="mode-toggle" id="mode-toggle" type="button" aria-pressed="false" aria-label="Toggle day and night mode">
+    <svg class="icon-moon" viewBox="0 0 16 16" aria-hidden="true"><path d="M12.6 10.2A5.6 5.6 0 0 1 5.8 3.4a5.6 5.6 0 1 0 6.8 6.8z"/></svg>
+    <svg class="icon-sun" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.8"/><path d="M8 1.5v1.8M8 12.7v1.8M1.5 8h1.8M12.7 8h1.8M3.4 3.4l1.3 1.3M11.3 11.3l1.3 1.3M12.6 3.4l-1.3 1.3M4.7 11.3l-1.3 1.3"/></svg>
+    <span id="mode-label">mode: day</span>
+  </button>
 
   <button class="sound-toggle" id="sound-toggle" type="button" aria-pressed="true" aria-label="Toggle tactile sound">
     <svg viewBox="0 0 20 20" aria-hidden="true">
@@ -684,61 +888,81 @@
   <header class="hero" id="hero">
     <div class="table" id="table">
       <canvas id="fx" aria-hidden="true"></canvas>
-      <div class="prop p-detector" data-depth="18" data-outx="-1" data-outy="0" data-mat="metal" data-detector="1">
+      <div class="prop p-detector" data-depth="18" data-outx="-1" data-outy="0" data-mat="metal" data-detector="1"
+        data-day-src="assets/props/detector.png" data-day-w="519" data-day-h="598" data-day-label="Treasure Hunter" data-day-alt="Treasure Hunter metal detector from Shore Sweeper"
+        data-night-src="assets/props-night/detector.png" data-night-w="532" data-night-h="584" data-night-label="Rusted Detector" data-night-alt="Beat-up rusted metal detector from Shore Sweeper">
         <div class="prop-inner">
           <img src="assets/props/detector.png" alt="Treasure Hunter metal detector from Shore Sweeper" width="519" height="598" decoding="async">
           <span class="prop-label">Treasure Hunter</span>
         </div>
       </div>
-      <div class="prop p-compass" data-depth="14" data-outx="-0.8" data-outy="-0.9" data-mat="wood" data-metal="1">
+      <div class="prop p-compass" data-depth="14" data-outx="-0.8" data-outy="-0.9" data-mat="wood" data-metal="1"
+        data-day-src="assets/props/compass.png" data-day-w="476" data-day-h="435" data-day-label="Ship's Compass" data-day-alt="Ship's compass from Shore Sweeper"
+        data-night-src="assets/props-night/revolver.png" data-night-w="532" data-night-h="383" data-night-label="Filed-Off Revolver" data-night-alt="Weathered revolver with filed-off serial number from Shore Sweeper">
         <div class="prop-inner">
           <img src="assets/props/compass.png" alt="Ship's compass from Shore Sweeper" width="476" height="435" decoding="async">
           <span class="prop-label">Ship's Compass</span>
         </div>
       </div>
-      <div class="prop p-doubloon" data-depth="22" data-outx="0.2" data-outy="-1" data-mat="coin" data-metal="1">
+      <div class="prop p-doubloon" data-depth="22" data-outx="0.2" data-outy="-1" data-mat="coin" data-metal="1"
+        data-day-src="assets/props/doubloon.png" data-day-w="326" data-day-h="358" data-day-label="Gold Doubloon" data-day-alt="Gold doubloon from Shore Sweeper"
+        data-night-src="assets/props-night/glass-eye.png" data-night-w="410" data-night-h="412" data-night-label="Glass Eye" data-night-alt="Prosthetic glass eye from Shore Sweeper">
         <div class="prop-inner">
           <img src="assets/props/doubloon.png" alt="Gold doubloon from Shore Sweeper" width="326" height="358" decoding="async">
           <span class="prop-label">Gold Doubloon</span>
         </div>
       </div>
-      <div class="prop p-key" data-depth="12" data-outx="0.6" data-outy="-0.8" data-mat="coin" data-metal="1">
+      <div class="prop p-key" data-depth="12" data-outx="0.6" data-outy="-0.8" data-mat="coin" data-metal="1"
+        data-day-src="assets/props/key.png" data-day-w="416" data-day-h="404" data-day-label="Skeleton Key" data-day-alt="Skeleton key from Shore Sweeper"
+        data-night-src="assets/props-night/burner-phone.png" data-night-w="387" data-night-h="492" data-night-label="Bagged Burner" data-night-alt="Cracked burner phone sealed in a ziplock bag from Shore Sweeper">
         <div class="prop-inner">
           <img src="assets/props/key.png" alt="Skeleton key from Shore Sweeper" width="416" height="404" decoding="async">
           <span class="prop-label">Skeleton Key</span>
         </div>
       </div>
-      <div class="prop p-sunmask" data-depth="19" data-outx="1" data-outy="-0.7" data-mat="metal" data-metal="1">
+      <div class="prop p-sunmask" data-depth="19" data-outx="1" data-outy="-0.7" data-mat="metal" data-metal="1"
+        data-day-src="assets/props/sun-mask.png" data-day-w="432" data-day-h="498" data-day-label="Sun Mask" data-day-alt="Sun mask from Shore Sweeper"
+        data-night-src="assets/props-night/rubber-mask.png" data-night-w="532" data-night-h="499" data-night-label="Rubber Mask" data-night-alt="Pale smiling rubber mask from Shore Sweeper">
         <div class="prop-inner">
           <img src="assets/props/sun-mask.png" alt="Sun mask from Shore Sweeper" width="432" height="498" decoding="async">
           <span class="prop-label">Sun Mask</span>
         </div>
       </div>
-      <div class="prop p-watch" data-depth="15" data-outx="1" data-outy="0.2" data-mat="coin" data-metal="1">
+      <div class="prop p-watch" data-depth="15" data-outx="1" data-outy="0.2" data-mat="coin" data-metal="1"
+        data-day-src="assets/props/watch.png" data-day-w="400" data-day-h="438" data-day-label="Pocket Watch" data-day-alt="Pocket watch from Shore Sweeper"
+        data-night-src="assets/props-night/jar-of-teeth.png" data-night-w="492" data-night-h="447" data-night-label="Jar of Teeth" data-night-alt="Rusted mason jar full of human teeth from Shore Sweeper">
         <div class="prop-inner">
           <img src="assets/props/watch.png" alt="Pocket watch from Shore Sweeper" width="400" height="438" decoding="async">
           <span class="prop-label">Pocket Watch</span>
         </div>
       </div>
-      <div class="prop p-crown" data-depth="20" data-outx="0.8" data-outy="0.9" data-mat="metal" data-metal="1">
+      <div class="prop p-crown" data-depth="20" data-outx="0.8" data-outy="0.9" data-mat="metal" data-metal="1"
+        data-day-src="assets/props/crown.png" data-day-w="476" data-day-h="406" data-day-label="Gold Crown" data-day-alt="Gold crown from Shore Sweeper"
+        data-night-src="assets/props-night/cement-shoe.png" data-night-w="532" data-night-h="506" data-night-label="Cement Shoe" data-night-alt="Sneaker cast in a block of concrete from Shore Sweeper">
         <div class="prop-inner">
           <img src="assets/props/crown.png" alt="Gold crown from Shore Sweeper" width="476" height="406" decoding="async">
           <span class="prop-label">Gold Crown</span>
         </div>
       </div>
-      <div class="prop p-ring" data-depth="24" data-outx="0.3" data-outy="1" data-mat="coin" data-metal="1">
+      <div class="prop p-ring" data-depth="24" data-outx="0.3" data-outy="1" data-mat="coin" data-metal="1"
+        data-day-src="assets/props/ruby-ring.png" data-day-w="304" data-day-h="378" data-day-label="Ruby Ring" data-day-alt="Ruby ring from Shore Sweeper"
+        data-night-src="assets/props-night/drug-bag.png" data-night-w="342" data-night-h="492" data-night-label="Taped Brick" data-night-alt="Duct-taped bag of suspicious white powder from Shore Sweeper">
         <div class="prop-inner">
           <img src="assets/props/ruby-ring.png" alt="Ruby ring from Shore Sweeper" width="304" height="378" decoding="async">
           <span class="prop-label">Ruby Ring</span>
         </div>
       </div>
-      <div class="prop p-spyglass" data-depth="16" data-outx="-0.3" data-outy="1" data-mat="wood" data-metal="1">
+      <div class="prop p-spyglass" data-depth="16" data-outx="-0.3" data-outy="1" data-mat="wood" data-metal="1"
+        data-day-src="assets/props/spyglass.png" data-day-w="476" data-day-h="379" data-day-label="Spyglass" data-day-alt="Brass spyglass from Shore Sweeper"
+        data-night-src="assets/props-night/body-bag.png" data-night-w="532" data-night-h="163" data-night-label="Wrapped Parcel" data-night-alt="Duct-taped black plastic body bag from Shore Sweeper">
         <div class="prop-inner">
           <img src="assets/props/spyglass.png" alt="Brass spyglass from Shore Sweeper" width="476" height="379" decoding="async">
           <span class="prop-label">Spyglass</span>
         </div>
       </div>
-      <div class="prop p-chest" data-depth="14" data-outx="-0.85" data-outy="0.85" data-mat="wood" data-metal="1">
+      <div class="prop p-chest" data-depth="14" data-outx="-0.85" data-outy="0.85" data-mat="wood" data-metal="1"
+        data-day-src="assets/props/chest.png" data-day-w="476" data-day-h="441" data-day-label="Captain's Chest" data-day-alt="Captain's chest from Shore Sweeper"
+        data-night-src="assets/props-night/ankle-monitor.png" data-night-w="512" data-night-h="314" data-night-label="Ankle Monitor" data-night-alt="Cut-off ankle monitor from Shore Sweeper">
         <div class="prop-inner">
           <img src="assets/props/chest.png" alt="Captain's chest from Shore Sweeper" width="476" height="441" decoding="async">
           <span class="prop-label">Captain's Chest</span>
@@ -748,26 +972,26 @@
 
     <div class="masthead" id="masthead">
       <a class="identity" href="#top" id="top">VDV</a>
-      <p class="tagline">a small game studio</p>
+      <p class="tagline" data-day="a small game studio" data-night="a small game studio · after dark">a small game studio</p>
       <a class="read" href="#text" aria-label="Read the page">
         <svg viewBox="0 0 16 30" width="16" height="30" aria-hidden="true"><path d="M8 2v23M3 20l5 5 5-5"/></svg>
       </a>
     </div>
 
-    <span class="hint" id="hint">drag the finds around</span>
+    <span class="hint" id="hint" data-day="drag the finds around" data-night="don't ask where these washed up">drag the finds around</span>
   </header>
 
   <main class="copy" id="text">
-    <h1>We make games that <em>feel good</em> in your hands.</h1>
+    <h1 data-day-html="We make games that <em>feel good</em> in your hands." data-night-html="We make games that <em>feel strange</em> in your hands.">We make games that <em>feel good</em> in your hands.</h1>
 
     <div class="divider" aria-hidden="true">
       <svg viewBox="0 0 16 16"><path d="M8 0l2.1 5.9L16 8l-5.9 2.1L8 16l-2.1-5.9L0 8l5.9-2.1z"/></svg>
     </div>
 
     <section>
-      <h2>What are we up to?</h2>
-      <p>VDV is a small studio. Our first job is to be really good at this and make the best experiences we can. Our second is to have fun doing it.</p>
-      <p>What we care about most is feel: jobs you actually do with your hands, small physics that are satisfying to poke at, the weight of a tool and the clink when it hits metal. Feel only comes from playing something, saying what's wrong and changing it, over and over. That's how we work.</p>
+      <h2 data-day="What are we up to?" data-night="What's under the sand?">What are we up to?</h2>
+      <p data-day="VDV is a small studio. Our first job is to be really good at this and make the best experiences we can. Our second is to have fun doing it." data-night="VDV is a small studio. By day we build bright, tactile places you want to poke at. After dark, we keep digging until we find the things someone tried to bury.">VDV is a small studio. Our first job is to be really good at this and make the best experiences we can. Our second is to have fun doing it.</p>
+      <p data-day="What we care about most is feel: jobs you actually do with your hands, small physics that are satisfying to poke at, the weight of a tool and the clink when it hits metal. Feel only comes from playing something, saying what's wrong and changing it, over and over. That's how we work." data-night="What we care about most is still feel: the dull thud of a shovel hitting something wrapped in plastic, a signal that won't shut up past midnight, the quiet second before you decide whether to sell it or put it back.">What we care about most is feel: jobs you actually do with your hands, small physics that are satisfying to poke at, the weight of a tool and the clink when it hits metal. Feel only comes from playing something, saying what's wrong and changing it, over and over. That's how we work.</p>
     </section>
 
     <div class="divider" aria-hidden="true">
@@ -776,17 +1000,29 @@
 
     <section>
       <h2>Games</h2>
-      <p>Our first one is out on the beach.</p>
+      <p data-day="Our first one is out on the beach." data-night="Our first one gets weird after sunset.">Our first one is out on the beach.</p>
       <article class="game">
         <div class="gallery">
-          <figure class="shot" data-shot="0" data-caption="Island shore">
+          <figure class="shot" data-shot="0" data-caption="Island shore"
+            data-day-caption="Island shore" data-night-caption="Island shore · 02:14"
+            data-day-src="assets/shore-sweeper.jpg" data-night-src="assets/shore-sweeper-night.jpg"
+            data-day-alt="A sunny tropical island in Shore Sweeper: tall grass, palm trees, a white sand beach, and a red and gold metal detector held in the player's hand."
+            data-night-alt="The Shore Sweeper island shrouded in midnight fog under a hazy moon, with a lone lantern glowing on the beach and a phosphor-lit metal detector in hand.">
             <img src="assets/shore-sweeper.jpg" alt="A sunny tropical island in Shore Sweeper: tall grass, palm trees, a white sand beach, and a red and gold metal detector held in the player's hand." width="1600" height="653" loading="lazy" decoding="async">
           </figure>
           <div class="gallery-row">
-            <figure class="shot" data-shot="1" data-caption="Digging by hand">
+            <figure class="shot" data-shot="1" data-caption="Digging by hand"
+              data-day-caption="Digging by hand" data-night-caption="By headlamp"
+              data-day-src="assets/shore-sweeper-digging.jpg" data-night-src="assets/shore-sweeper-digging-night.jpg"
+              data-day-alt="Digging up an antique brass pocket watch from a crater in sunlit beach sand with a blue toy trowel and yellow metal detector nearby."
+              data-night-alt="Digging into wet beach sand by headlamp beam in the pitch dark, uncovering a shadowed antique watch beside a trowel and metal detector.">
               <img src="assets/shore-sweeper-digging.jpg" alt="Digging up an antique brass pocket watch from a crater in sunlit beach sand with a blue toy trowel and yellow metal detector nearby." width="1280" height="800" loading="lazy" decoding="async">
             </figure>
-            <figure class="shot" data-shot="2" data-caption="Kelp forest">
+            <figure class="shot" data-shot="2" data-caption="Kelp forest"
+              data-day-caption="Kelp forest" data-night-caption="Below the drop-off"
+              data-day-src="assets/shore-sweeper-underwater.jpg" data-night-src="assets/shore-sweeper-underwater-night.jpg"
+              data-day-alt="Sweeping an underwater kelp forest and coral reef in Shore Sweeper with a yellow waterproof metal detector."
+              data-night-alt="Sweeping a pitch-black underwater kelp forest at night with a narrow dive light and a glowing waterproof metal detector.">
               <img src="assets/shore-sweeper-underwater.jpg" alt="Sweeping an underwater kelp forest and coral reef in Shore Sweeper with a yellow waterproof metal detector." width="1280" height="800" loading="lazy" decoding="async">
             </figure>
           </div>
@@ -794,11 +1030,11 @@
         <div class="game-head">
           <h3>Shore Sweeper</h3>
           <div class="tags">
-            <span class="pill">In development</span>
+            <span class="pill" data-day="In development" data-night="After dark">In development</span>
             <span class="pill sea">Steam page coming soon</span>
           </div>
         </div>
-        <p>Washed ashore with a rusty metal detector and a toy trowel. Follow the beep, dig it up by hand, scrub it clean and sell it. Work up from beach junk to sunken treasure, robot diggers and a $1,000,000 rescue beacon.</p>
+        <p data-day="Washed ashore with a rusty metal detector and a toy trowel. Follow the beep, dig it up by hand, scrub it clean and sell it. Work up from beach junk to sunken treasure, robot diggers and a $100,000,000 rescue beacon." data-night="Washed ashore with a rusty metal detector and a toy trowel. By day it's sun, coins, and sunken gold. Stay out past dusk, though, and the coil starts pinging on things that were never supposed to wash up—filed-off steel, taped parcels, jars you shouldn't open. Scrub them clean anyway. Someone's still buying.">Washed ashore with a rusty metal detector and a toy trowel. Follow the beep, dig it up by hand, scrub it clean and sell it. Work up from beach junk to sunken treasure, robot diggers and a $100,000,000 rescue beacon.</p>
       </article>
     </section>
 
@@ -806,10 +1042,19 @@
       <svg viewBox="0 0 16 16"><path d="M8 0l2.1 5.9L16 8l-5.9 2.1L8 16l-2.1-5.9L0 8l5.9-2.1z"/></svg>
     </div>
 
-    <footer class="contact">
-      <a class="back-top" href="#top" id="back-top">&uarr; back to the table</a>
+    <footer class="contact" id="footer">
+      <a class="back-top" href="#top" id="back-top" data-day="&uarr; back to the table" data-night="&uarr; check the table">&uarr; back to the table</a>
+      <div class="dusk-wrap">
+        <button class="dusk-toggle" id="dusk-toggle" type="button" aria-pressed="false" aria-label="Switch between day and night mode">
+          <svg class="icon-moon" viewBox="0 0 16 16" aria-hidden="true"><path d="M12.6 10.2A5.6 5.6 0 0 1 5.8 3.4a5.6 5.6 0 1 0 6.8 6.8z"/></svg>
+          <svg class="icon-sun" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.8"/><path d="M8 1.5v1.8M8 12.7v1.8M1.5 8h1.8M12.7 8h1.8M3.4 3.4l1.3 1.3M11.3 11.3l1.3 1.3M12.6 3.4l-1.3 1.3M4.7 11.3l-1.3 1.3"/></svg>
+          <span id="dusk-label">stay after dark</span>
+        </button>
+      </div>
     </footer>
   </main>
+
+  <div class="twilight-veil" id="twilight-veil" aria-hidden="true"></div>
 
   <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Screenshot viewer" aria-hidden="true">
     <button class="lb-btn lb-close" id="lb-close" type="button" aria-label="Close">&times;</button>
@@ -837,6 +1082,14 @@
     const fxCtx = fxCanvas.getContext('2d');
     const soundBtn = document.getElementById('sound-toggle');
     const soundLabel = document.getElementById('sound-label');
+    const modeBtn = document.getElementById('mode-toggle');
+    const modeLabel = document.getElementById('mode-label');
+    const duskBtn = document.getElementById('dusk-toggle');
+    const duskLabel = document.getElementById('dusk-label');
+    const twilightVeil = document.getElementById('twilight-veil');
+    const metaTheme = document.getElementById('meta-theme');
+    const metaScheme = document.getElementById('meta-scheme');
+    const faviconEl = document.getElementById('favicon');
     const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const isTouch = matchMedia('(hover: none), (pointer: coarse), (max-width: 760px)').matches;
     const ambientMotion = !reduceMotion && !isTouch;
@@ -846,6 +1099,13 @@
       const t = clamp((x - a) / (b - a), 0, 1);
       return t * t * (3 - 2 * t);
     };
+
+    let isNight = false;
+    let nightPreloaded = false;
+    let veilTimer = 0;
+
+    const FAVICON_DAY = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230a4f8c'/%3E%3Cpath d='M16 4l2.9 9.1L28 16l-9.1 2.9L16 28l-2.9-9.1L4 16l9.1-2.9z' fill='%23ffc93c'/%3E%3C/svg%3E";
+    const FAVICON_NIGHT = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2303070b'/%3E%3Cpath d='M21.5 19.8A9 9 0 0 1 11.2 9.5a9 9 0 1 0 10.3 10.3z' fill='%2372c2bb'/%3E%3C/svg%3E";
 
     /* ---------- Warm wood foley + Shore Sweeper pentatonic kalimba detector (zero-delay WAV, pop-free) ---------- */
     let soundOn = true;
@@ -857,6 +1117,7 @@
     syncSoundUI();
 
     const PENTATONIC = [0, 2, 4, 7, 9, 12]; // Shore Sweeper DetectorSounds.cs pentatonic + octave
+    const NIGHT_SCALE = [-7, -6, -4, -1, 0, 5]; // Darker low minor / tritone nocturnal pings
     const SFX_URL = { tap: 'assets/sfx/tap.wav', kalimba: 'assets/sfx/kalimba.wav' };
     const sfxRaw = Object.create(null);
     const sfxBuf = Object.create(null);
@@ -917,7 +1178,7 @@
       try {
         const src = audioCtx.createBufferSource();
         src.buffer = buf;
-        const playRate = clamp(rate + (jitter ? (Math.random() - 0.5) * jitter : 0), 0.72, 3.2);
+        const playRate = clamp(rate + (jitter ? (Math.random() - 0.5) * jitter : 0), 0.45, 3.2);
         src.playbackRate.value = playRate;
 
         const dur = buf.duration / playRate;
@@ -957,18 +1218,28 @@
       const now = performance.now();
       if (cooldownMs && now - lastTapAt < cooldownMs) return;
       lastTapAt = now;
-      playBuffer('tap', gain, rate, 0.06);
+      playBuffer('tap', gain, isNight ? rate * 0.78 : rate, 0.06);
     }
 
     function playPentatonicBeep(prox) {
-      const idx = clamp(Math.floor(prox * PENTATONIC.length), 0, PENTATONIC.length - 1);
-      const pitch = Math.pow(2, PENTATONIC[idx] / 12);
+      const scale = isNight ? NIGHT_SCALE : PENTATONIC;
+      const idx = clamp(Math.floor(prox * scale.length), 0, scale.length - 1);
+      const pitch = Math.pow(2, scale[idx] / 12);
       const vol = 0.07 + prox * 0.15;
-      playBuffer('kalimba', vol, pitch, 0);
-      // Subtle fifth harmonic when directly over a find (matching DetectorSounds.cs two-tone)
+      playBuffer('kalimba', vol, pitch, isNight ? 0.02 : 0);
+      // Warm fifth harmonic by day; uneasy tritone overtone after dark
       if (prox >= 0.78) {
-        playBuffer('kalimba', vol * 0.42, pitch * 1.498, 0);
+        playBuffer('kalimba', vol * (isNight ? 0.38 : 0.42), pitch * (isNight ? 1.414 : 1.498), 0);
       }
+    }
+
+    function playThemeFlip(toNight) {
+      if (!soundOn) return;
+      playTap(0.11, toNight ? 0.74 : 1.12, 0);
+      playBuffer('kalimba', 0.10, toNight ? 0.75 : 1.0, 0);
+      setTimeout(() => {
+        playBuffer('kalimba', 0.09, toNight ? 0.56 : 1.26, 0);
+      }, 110);
     }
 
     soundBtn.addEventListener('click', () => {
@@ -983,6 +1254,7 @@
       el,
       inner: el.querySelector('.prop-inner'),
       img: el.querySelector('img'),
+      label: el.querySelector('.prop-label'),
       mat: el.dataset.mat || 'metal',
       isDetector: el.dataset.detector === '1',
       isMetal: el.dataset.metal === '1',
@@ -1185,9 +1457,11 @@
         clearPinged();
         return false;
       }
-      // Exact red-and-gold coil center relative to padded detector image (519x598): (-0.220 * w, +0.334 * h)
-      const coilX = detectorProp.baseX + detectorProp.ox - detectorProp.w * 0.22;
-      const coilY = detectorProp.baseY + detectorProp.oy + detectorProp.h * 0.334;
+      // Exact coil center relative to padded detector image (day 519x598 vs night 532x584)
+      const coilRx = isNight ? -0.256 : -0.220;
+      const coilRy = isNight ? 0.402 : 0.334;
+      const coilX = detectorProp.baseX + detectorProp.ox + detectorProp.w * coilRx;
+      const coilY = detectorProp.baseY + detectorProp.oy + detectorProp.h * coilRy;
 
       let best = null, bestDist = 230;
       for (const p of props) {
@@ -1234,7 +1508,9 @@
         const prog = age / 0.78;
         const ease = 1 - Math.pow(1 - prog, 3);
         fxCtx.globalAlpha = (1 - prog) * (r.strong ? 0.58 : 0.36);
-        fxCtx.strokeStyle = r.strong ? '#e5a920' : '#2fb8d6';
+        fxCtx.strokeStyle = isNight
+          ? (r.strong ? '#d6573e' : '#6be0cc')
+          : (r.strong ? '#e5a920' : '#2fb8d6');
         fxCtx.lineWidth = r.strong ? 2.2 : 1.5;
         fxCtx.beginPath();
         fxCtx.ellipse(r.x, r.y, 10 + ease * r.maxR, (10 + ease * r.maxR) * 0.52, 0, 0, TAU);
@@ -1515,6 +1791,126 @@
       else if (e.key === 'ArrowLeft') showShot(lbIndex - 1);
       else if (e.key === 'ArrowRight') showShot(lbIndex + 1);
     });
+
+    /* ---------- Day / Night Theme Switch (hidden at the bottom until discovered) ---------- */
+    const textSwapNodes = Array.from(document.querySelectorAll('[data-day][data-night]'));
+    const htmlSwapNodes = Array.from(document.querySelectorAll('[data-day-html][data-night-html]'));
+
+    function preloadNightAssets() {
+      if (nightPreloaded) return;
+      nightPreloaded = true;
+      for (const p of props) {
+        if (p.el.dataset.nightSrc) { const im = new Image(); im.src = p.el.dataset.nightSrc; }
+      }
+      for (const fig of shots) {
+        if (fig.dataset.nightSrc) { const im = new Image(); im.src = fig.dataset.nightSrc; }
+      }
+    }
+
+    function applyTheme(night, opts = {}) {
+      const { animate = true, audio = true, revealCorner = true } = opts;
+      const changed = isNight !== night;
+      isNight = night;
+
+      if (animate && changed && !reduceMotion) {
+        clearTimeout(veilTimer);
+        twilightVeil.classList.add('flash');
+        veilTimer = setTimeout(() => twilightVeil.classList.remove('flash'), 210);
+      }
+
+      document.documentElement.dataset.theme = night ? 'night' : 'day';
+      if (metaTheme) metaTheme.content = night ? '#0b131a' : '#fdf6e6';
+      if (metaScheme) metaScheme.content = night ? 'dark' : 'only light';
+      if (faviconEl) faviconEl.href = night ? FAVICON_NIGHT : FAVICON_DAY;
+
+      // Keep corner mode pill hidden until the user finds night mode at the bottom (or loads #night)
+      if (night && revealCorner) modeBtn.classList.add('discovered');
+      modeBtn.setAttribute('aria-pressed', String(night));
+      modeLabel.textContent = night ? 'mode: night' : 'mode: day';
+      duskBtn.setAttribute('aria-pressed', String(night));
+      duskLabel.textContent = night ? 'back to daylight' : 'stay after dark';
+
+      // Swap copy
+      for (const el of textSwapNodes) {
+        el.textContent = night ? el.dataset.night : el.dataset.day;
+      }
+      for (const el of htmlSwapNodes) {
+        el.innerHTML = night ? el.dataset.nightHtml : el.dataset.dayHtml;
+      }
+
+      // Swap all 10 interactive specimen props + dimensions + hover labels
+      clearPinged();
+      for (const p of props) {
+        const d = p.el.dataset;
+        const src = night ? d.nightSrc : d.daySrc;
+        const w = night ? d.nightW : d.dayW;
+        const h = night ? d.nightH : d.dayH;
+        const alt = night ? d.nightAlt : d.dayAlt;
+        const lbl = night ? d.nightLabel : d.dayLabel;
+        if (src && p.img.getAttribute('src') !== src) p.img.src = src;
+        if (w) p.img.setAttribute('width', w);
+        if (h) p.img.setAttribute('height', h);
+        if (alt) p.img.alt = alt;
+        if (lbl && p.label) p.label.textContent = lbl;
+      }
+
+      // Swap gallery screenshots & captions
+      for (const fig of shots) {
+        const img = fig.querySelector('img');
+        const src = night ? fig.dataset.nightSrc : fig.dataset.daySrc;
+        const alt = night ? fig.dataset.nightAlt : fig.dataset.dayAlt;
+        const cap = night ? fig.dataset.nightCaption : fig.dataset.dayCaption;
+        if (src && img.getAttribute('src') !== src) img.src = src;
+        if (alt) img.alt = alt;
+        if (cap) fig.dataset.caption = cap;
+      }
+      if (lbIndex >= 0) showShot(lbIndex);
+
+      // Re-show the subtle table hint when entering night mode so returning visitors see the new whisper
+      if (night && changed) hint.classList.remove('off');
+
+      // Re-measure prop hitboxes & table bounds after CSS width/visibility rules update
+      requestAnimationFrame(() => {
+        measureLayout();
+        start();
+      });
+      if (audio && changed) playThemeFlip(night);
+    }
+
+    for (const p of props) {
+      p.img.addEventListener('load', () => {
+        measureLayout();
+        start();
+      });
+    }
+
+    duskBtn.addEventListener('pointerenter', preloadNightAssets, { once: true });
+    duskBtn.addEventListener('focus', preloadNightAssets, { once: true });
+    if ('IntersectionObserver' in window) {
+      const footerEl = document.getElementById('footer');
+      if (footerEl) {
+        const obs = new IntersectionObserver(entries => {
+          if (entries.some(en => en.isIntersecting)) {
+            preloadNightAssets();
+            obs.disconnect();
+          }
+        }, { rootMargin: '320px 0px' });
+        obs.observe(footerEl);
+      }
+    }
+
+    const onToggleTheme = () => {
+      ensureAudio();
+      preloadNightAssets();
+      applyTheme(!isNight, { animate: true, audio: true, revealCorner: true });
+    };
+    duskBtn.addEventListener('click', onToggleTheme);
+    modeBtn.addEventListener('click', onToggleTheme);
+
+    if (location.hash === '#night') {
+      preloadNightAssets();
+      applyTheme(true, { animate: false, audio: false, revealCorner: true });
+    }
 
     measureLayout();
     onScroll();
