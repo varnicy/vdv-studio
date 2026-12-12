@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="only light" id="meta-scheme">
   <meta name="theme-color" content="#fdf6e6" id="meta-theme">
-  <title>VDV</title>
+  <title>VDV Game Studio · Shore Sweeper</title>
   <meta name="description" content="VDV is a small game studio. We make games that feel good in your hands. Our first is Shore Sweeper.">
   <link rel="canonical" href="https://vdvgamestudio.com/">
   <meta property="og:type" content="website">
@@ -550,6 +550,32 @@
     }
 
     .game { margin-top: 1.45em; }
+    .postcard-link {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: .65em;
+      min-height: 44px;
+      padding: .6em 1.05em;
+      font: 600 max(17px, .89em)/1.32 "Fraunces", Georgia, serif;
+      background: var(--heading);
+      color: var(--paper);
+      border-radius: 6px;
+      text-decoration: none;
+    }
+    .postcard-link:hover { text-decoration: underline; text-underline-offset: .22em; }
+    .postcard-link:focus-visible, .news-link:focus-visible {
+      outline: 3px solid var(--poppy);
+      outline-offset: 4px;
+    }
+    .news-link {
+      color: var(--heading);
+      font: 500 max(16px, calc(18 * var(--u)))/1.4 "Fraunces", Georgia, serif;
+      padding: .48em .45em;
+      text-underline-offset: .25em;
+    }
+    #updates { margin-top: 1.55em; scroll-margin-top: 25vh; }
+    #updates p { font-size: .9em; color: var(--ink-soft); margin: .6em 0 0; }
     .game-head {
       display: flex;
       flex-wrap: wrap;
@@ -973,6 +999,7 @@
     <div class="masthead" id="masthead">
       <a class="identity" href="#top" id="top">VDV</a>
       <p class="tagline" data-day="a small game studio" data-night="a small game studio · after dark">a small game studio</p>
+      <a class="news-link" href="https://vdv-game-studio.bronzecone10.chatgpt.site/">Shore Sweeper updates</a>
       <a class="read" href="#text" aria-label="Read the page">
         <svg viewBox="0 0 16 30" width="16" height="30" aria-hidden="true"><path d="M8 2v23M3 20l5 5 5-5"/></svg>
       </a>
@@ -1035,6 +1062,15 @@
           </div>
         </div>
         <p data-day="Washed ashore with a rusty metal detector and a toy trowel. Follow the beep, dig it up by hand, scrub it clean and sell it. Work up from beach junk to sunken treasure, robot diggers and a $100,000,000 rescue beacon." data-night="Washed ashore with a rusty metal detector and a toy trowel. By day it's sun, coins, and sunken gold. Stay out past dusk, though, and the coil starts pinging on things that were never supposed to wash up—filed-off steel, taped parcels, jars you shouldn't open. Scrub them clean anyway. Someone's still buying.">Washed ashore with a rusty metal detector and a toy trowel. Follow the beep, dig it up by hand, scrub it clean and sell it. Work up from beach junk to sunken treasure, robot diggers and a $100,000,000 rescue beacon.</p>
+        <div id="updates">
+          <a class="postcard-link" href="https://vdv-game-studio.bronzecone10.chatgpt.site/">
+            <svg aria-hidden="true" width="22" height="18" viewBox="0 0 22 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
+              <rect x="1" y="2" width="20" height="14" rx="2"/><path d="M2 3l9 7 9-7"/>
+            </svg>
+            Get demo and launch news
+          </a>
+          <p>Sign up for occasional emails from VDV. You can also volunteer to playtest Shore Sweeper on PC.</p>
+        </div>
       </article>
     </section>
 
